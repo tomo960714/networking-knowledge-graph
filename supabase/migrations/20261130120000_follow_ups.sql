@@ -1,0 +1,219 @@
+-- =============================================================================
+-- Networking Knowledge Graph — follow-ups (Milestone 6)
+--
+-- Applies AFTER 20261128120000_initial_schema.sql on the existing database.
+-- Creates only new objects: one table, its indexes, two functions, two
+-- triggers, one policy and the privileges of these objects. It alters, drops
+-- or writes nothing that existed before (no existing table, policy, function,
+-- type or row is changed). Runs in one transaction: it applies fully or not
+-- at all.
+--
+-- Requires (checked by supabase/verification/10_precheck_follow_ups.sql):
+-- PostgreSQL 15+, the initial schema (entities, notes and their composite
+-- keys, the entity_kind / note_kind types, set_updated_at()), and Supabase's
+-- auth.uid() and roles anon / authenticated.
+-- =============================================================================
+
+begin;
+
+-- -----------------------------------------------------------------------------
+-- follow_ups: actions the user wants to take, linked to one task, company or
+-- person, optionally created from a meeting. Completed follow-ups are kept.
+-- -----------------------------------------------------------------------------
+
+create table public.follow_ups (
+  id                uuid primary key default gen_random_uuid(),
+  owner_id          uuid not null default auth.uid(),
+  entity_id         uuid not null,
+  entity_kind       public.entity_kind not null,
+  title             text not null
+                      constraint follow_ups_title_check check (char_length(btrim(title)) between 1 and 200),
+  description       text constraint follow_ups_description_check check (char_length(description) <= 10000),
+  -- Calendar date, interpreted in the user's local date by the app.
+  due_date          date constraint follow_ups_due_date_check
+                      check (due_date between date '2000-01-01' and date '2099-12-31'),
+  is_completed      boolean not null default false,
+  -- Set and cleared only by the follow_ups_manage_completion trigger.
+  completed_at      timestamptz,
+  -- Optional originating meeting: the meeting note and the person it belongs to.
+  meeting_note_id   uuid,
+  meeting_person_id uuid,
+  -- Constant column so the composite foreign key below accepts only meeting notes.
+  meeting_note_kind public.note_kind not null default 'meeting'
+                      constraint follow_ups_meeting_note_kind_check check (meeting_note_kind = 'meeting'),
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  -- The linked entry exists, has the stated kind and belongs to the same user.
+  -- Deleting the entry deletes its follow-ups.
+  constraint follow_ups_entity_fkey foreign key (entity_id, entity_kind, owner_id)
+    references public.entities (id, kind, owner_id) on delete cascade,
+  -- The originating note is a MEETING note of meeting_person_id, owned by the
+  -- same user (uses the existing notes key). Not checked while both are null.
+  -- Deleting the meeting (or its person) clears only these two columns; the
+  -- follow-up and its title, description, due date and completion stay.
+  constraint follow_ups_meeting_fkey
+    foreign key (meeting_note_id, meeting_person_id, meeting_note_kind, owner_id)
+    references public.notes (id, entity_id, kind, owner_id)
+    on delete set null (meeting_note_id, meeting_person_id),
+  -- Both meeting columns are set, or neither (a half reference would skip the key check).
+  constraint follow_ups_meeting_pair_check
+    check ((meeting_note_id is null) = (meeting_person_id is null)),
+  constraint follow_ups_completion_check
+    check (is_completed = (completed_at is not null))
+);
+
+create index follow_ups_owner_id_idx on public.follow_ups (owner_id);
+create index follow_ups_entity_idx on public.follow_ups (entity_id);
+create index follow_ups_meeting_note_id_idx on public.follow_ups (meeting_note_id);
+
+-- Database-managed completion time: set when a follow-up becomes completed,
+-- kept while it stays completed, cleared when it is reopened. Any value a
+-- client sends for completed_at is ignored.
+create function public.follow_ups_manage_completion()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not new.is_completed then
+    new.completed_at := null;
+  elsif tg_op = 'INSERT' or not old.is_completed then
+    new.completed_at := now();
+  else
+    new.completed_at := old.completed_at;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger follow_ups_manage_completion before insert or update on public.follow_ups
+  for each row execute function public.follow_ups_manage_completion();
+create trigger follow_ups_set_updated_at before update on public.follow_ups
+  for each row execute function public.set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- create_follow_ups(items): retry-safe creation of 1–50 follow-ups.
+--
+-- Each item carries an id generated by the client before the first attempt
+-- and reused on every retry. In ONE statement-level transaction:
+--   1. rows whose id does not exist yet are inserted (ON CONFLICT DO NOTHING);
+--   2. EVERY requested id must then be a follow-up of the caller whose linked
+--      entry, title, description, due date and meeting equal the request —
+--      otherwise the whole call fails and nothing it inserted remains.
+-- A retry after a lost response therefore returns the existing rows instead
+-- of creating copies, and an unrelated existing row (another user's, or a
+-- different follow-up) is never reported as created.
+--
+-- SECURITY INVOKER (default): RLS and the caller's privileges apply to the
+-- insert and the read-back. Ownership is also compared explicitly, so the
+-- check holds even when run by a role that bypasses RLS.
+-- -----------------------------------------------------------------------------
+
+create function public.create_follow_ups(p_items jsonb)
+returns setof public.follow_ups
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_item jsonb;
+  v_ids uuid[] := '{}';
+  v_id uuid;
+  v_row public.follow_ups%rowtype;
+begin
+  if v_uid is null then
+    raise exception 'Not signed in' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_items) is distinct from 'array'
+     or jsonb_array_length(p_items) not between 1 and 50 then
+    raise exception 'Expected an array of 1 to 50 follow-ups' using errcode = '22023';
+  end if;
+
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    if jsonb_typeof(v_item) <> 'object' then
+      raise exception 'Each follow-up must be an object' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from jsonb_object_keys(v_item) as k (key)
+      where k.key not in ('id', 'entity_id', 'entity_kind', 'title', 'description',
+                          'due_date', 'meeting_note_id', 'meeting_person_id')
+    ) then
+      raise exception 'Unexpected field in follow-up' using errcode = '22023';
+    end if;
+    v_id := (v_item ->> 'id')::uuid;
+    if v_id is null then
+      raise exception 'Each follow-up needs an id' using errcode = '22023';
+    end if;
+    if v_id = any (v_ids) then
+      raise exception 'The same follow-up id appears twice in one request' using errcode = '22023';
+    end if;
+    v_ids := v_ids || v_id;
+  end loop;
+
+  insert into public.follow_ups
+    (id, entity_id, entity_kind, title, description, due_date, meeting_note_id, meeting_person_id)
+  select (e ->> 'id')::uuid,
+         (e ->> 'entity_id')::uuid,
+         (e ->> 'entity_kind')::public.entity_kind,
+         e ->> 'title',
+         e ->> 'description',
+         (e ->> 'due_date')::date,
+         (e ->> 'meeting_note_id')::uuid,
+         (e ->> 'meeting_person_id')::uuid
+  from jsonb_array_elements(p_items) as a (e)
+  on conflict (id) do nothing;
+
+  -- Every comparison is null-safe (IS DISTINCT FROM): a plain <> yields NULL
+  -- when either side is null, which IF treats as "no difference". A missing
+  -- field (JSON null or absent key, both SQL null) must count as a difference
+  -- unless the stored value is null too.
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    select * into v_row from public.follow_ups where id = (v_item ->> 'id')::uuid;
+    if not found
+       or v_row.owner_id is distinct from v_uid
+       or v_row.entity_id is distinct from (v_item ->> 'entity_id')::uuid
+       or v_row.entity_kind is distinct from (v_item ->> 'entity_kind')::public.entity_kind
+       or v_row.title is distinct from (v_item ->> 'title')
+       or v_row.description is distinct from (v_item ->> 'description')
+       or v_row.due_date is distinct from (v_item ->> 'due_date')::date
+       or v_row.meeting_note_id is distinct from (v_item ->> 'meeting_note_id')::uuid
+       or v_row.meeting_person_id is distinct from (v_item ->> 'meeting_person_id')::uuid then
+      raise exception 'A different record already uses follow-up id %', v_item ->> 'id'
+        using errcode = '23505', constraint = 'follow_ups_id_conflict';
+    end if;
+  end loop;
+
+  return query
+    select f.* from public.follow_ups f
+    where f.id = any (v_ids)
+    order by array_position(v_ids, f.id);
+end;
+$$;
+
+-- -----------------------------------------------------------------------------
+-- Row Level Security: owner-only, like every other table.
+-- -----------------------------------------------------------------------------
+
+alter table public.follow_ups enable row level security;
+
+create policy follow_ups_owner_all on public.follow_ups
+  for all to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+
+-- -----------------------------------------------------------------------------
+-- Privileges (defense in depth on top of RLS). Supabase grants ALL on new
+-- public tables and EXECUTE on new functions by default; reset to the minimum.
+-- -----------------------------------------------------------------------------
+
+revoke all on table public.follow_ups from anon, authenticated;
+grant select, insert, update, delete on table public.follow_ups to authenticated;
+
+revoke execute on function
+  public.follow_ups_manage_completion(),
+  public.create_follow_ups(jsonb)
+from public, anon, authenticated;
+
+grant execute on function public.create_follow_ups(jsonb) to authenticated;
+
+commit;

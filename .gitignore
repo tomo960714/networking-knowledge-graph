@@ -1,0 +1,103 @@
+# Dependencies
+/node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing and coverage
+/coverage/
+# Playwright reports and results, including mode suffixes (-smoke, -perf, ...)
+/playwright-report/
+/playwright-report-*/
+/test-results/
+/test-results-*/
+/blob-report/
+/playwright/.cache/
+# Browser authentication state (stored test sessions contain tokens)
+/e2e/.auth/
+/playwright/.auth/
+.auth/
+# Local browser performance results
+/e2e/.perf/
+
+# Next.js (regular build and every separate browser-test build: .next-e2e, .next-e2e-*)
+/.next/
+/.next-*/
+/out/
+/build/
+
+# Environment variables and credentials (only the sanitized templates are tracked)
+.env*
+!/.env.example
+!/.env.e2e.example
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials*.json
+service-account*.json
+/secrets/
+
+# Supabase local state and signing keys
+/supabase/.temp/
+/supabase/.branches/
+/supabase/signing_key*.json
+/supabase/signing-key*.json
+
+# Database exports, dumps and backups
+*.dump
+*.backup
+*.sql.gz
+/backups/
+/exports/
+
+# Deployment
+/.vercel/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs and diagnostics
+/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.heapsnapshot
+*.cpuprofile
+
+# AI development tools
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.mcp.json
+
+# Private development documentation and local-only tooling
+/docs/internal/
+/docs/PROGRESS.md
+/docs/MANUAL_TEST_M*.md
+/project_structure.txt
+# Machine-specific guarded test wrapper (no public script or test depends on it)
+/scripts/e2e-guarded-gpu.sh
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
