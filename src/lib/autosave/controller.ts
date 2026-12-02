@@ -40,6 +40,14 @@ export type AutosaveOptions<R extends Row> = {
 
 export const NETWORK_FAILURE_MESSAGE = "Could not reach the server. Your changes are kept and will be retried.";
 
+/**
+ * For a save that got no answer from the database ("unavailable"). Autosave
+ * sends field values (and position upserts), so sending them again is safe;
+ * it is still retried only manually, like every other server failure.
+ */
+export const SAVE_UNAVAILABLE_MESSAGE =
+  "No response from the database, so it is not certain whether this change was saved. Your edits are kept; Retry sends them again.";
+
 export class AutosaveController<R extends Row = Row> {
   private base: R;
   private readonly drafts = new Map<string, unknown>();

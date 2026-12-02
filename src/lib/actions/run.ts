@@ -1,7 +1,7 @@
 import "server-only";
 import { getSession } from "@/lib/auth/session";
 import type { DbClient } from "@/lib/db/client";
-import { DataError } from "@/lib/db/errors";
+import { DataError, TOKEN_REJECTED_CODES } from "@/lib/db/errors";
 import { SESSION_EXPIRED_MESSAGE, type ActionResult } from "./result";
 
 /**
@@ -23,7 +23,12 @@ export async function runAction<T>(fn: (db: DbClient, userId: string) => Promise
       return {
         ok: false,
         kind: error.kind,
-        message: error.kind === "unauthorized" ? SESSION_EXPIRED_MESSAGE : error.message,
+        // A rejected token keeps its own message: it is not proof that the
+        // session expired (see TOKEN_REJECTED_CODES). Both offer sign-in again.
+        message:
+          error.kind === "unauthorized" && !TOKEN_REJECTED_CODES.has(error.code ?? "")
+            ? SESSION_EXPIRED_MESSAGE
+            : error.message,
         ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
       };
     }

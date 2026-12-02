@@ -34,7 +34,12 @@ export const LIMITS = {
   relationshipLabel: 100, // relationship type names and custom labels
   tagName: 50,
   coordinate: 1e9, // node positions must be strictly within ±1e9
+  followUpTitle: 200, // after trimming
+  followUpBatch: 50, // items per create_follow_ups() call
 } as const;
+
+/** Allowed due dates of follow-ups (follow_ups_due_date_check), inclusive. */
+export const FOLLOW_UP_DUE_DATE_RANGE = { min: "2000-01-01", max: "2099-12-31" } as const;
 
 /** Entity kinds that can carry tags. */
 export const TAGGABLE_KINDS = ["company", "person"] as const satisfies readonly EntityKind[];

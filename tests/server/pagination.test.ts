@@ -3,24 +3,32 @@
  * hosted Data API ("Max rows", default 1000) and honours order/range/count,
  * so a single unpaged request would silently miss rows.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fetchAll, PAGE_SIZE, type DbClient } from "@/lib/db/client";
 import { DataError } from "@/lib/db/errors";
 import { listCompanies, listPeople, listTasks } from "@/lib/db/entries";
+import { listFollowUps, listFollowUpsForEntity, listFollowUpsForMeeting } from "@/lib/db/follow-ups";
 import { listAllMeetingNotes, listAllNotes, listNotesByEntityKind } from "@/lib/db/notes";
 import { listNodePositions } from "@/lib/db/positions";
 import { listRelationships, listRelationshipsForEntity } from "@/lib/db/relationships";
 import { listEntityTags, listTags } from "@/lib/db/tags";
 import { buildGraph } from "@/lib/graph/model";
 import { placeNewNodes, type Point } from "@/lib/graph/layout";
-import { company, note, person, relationship, task, workspace } from "../ui/helpers";
+import { loadWorkspace } from "@/lib/workspace/load";
+import { company, followUp, note, person, relationship, task, workspace } from "../ui/helpers";
+
+vi.mock("server-only", () => ({}));
 
 type Row = Record<string, unknown>;
 
 /** Minimal PostgREST stand-in: select/eq/or/order/range/count with a row cap. */
-function fakeDb(tables: Record<string, Row[]>, opts: { maxRows?: number; failOnRequest?: number; lieAboutCount?: boolean } = {}) {
+function fakeDb(
+  tables: Record<string, Row[]>,
+  opts: { maxRows?: number; failOnRequest?: number; lieAboutCount?: boolean; failTable?: string; failTableOnPage?: number } = {},
+) {
   const maxRows = opts.maxRows ?? 1000;
   let requests = 0;
+  const pagesByTable = new Map<string, number>();
   const db = {
     from(table: string) {
       let rows = [...(tables[table] ?? [])];
@@ -39,7 +47,10 @@ function fakeDb(tables: Record<string, Row[]>, opts: { maxRows?: number; failOnR
         range(from: number, to: number) { range = [from, to]; return q; },
         then(resolve: (v: unknown) => void) {
           requests++;
-          if (opts.failOnRequest === requests) {
+          const page = (pagesByTable.get(table) ?? 0) + 1;
+          pagesByTable.set(table, page);
+          const tableFails = opts.failTable === table && (opts.failTableOnPage ?? 1) === page;
+          if (opts.failOnRequest === requests || tableFails) {
             return resolve({ data: null, error: { code: "PGRST000", message: "boom", details: "", hint: "" }, count: null });
           }
           const sorted = [...rows].sort((a, b) => {
@@ -136,5 +147,87 @@ describe("loading more than 1,000 rows", () => {
     const saved = new Map<string, Point>(loaded.map((r) => [r.entity_id, { x: r.x, y: r.y }]));
     const placed = placeNewNodes(buildGraph(workspace({ people, relationships })), saved);
     expect(placed.size).toBe(0);
+  });
+});
+
+describe("follow-ups beyond 1,000 rows", () => {
+  const ORBIT = "00000000-0000-4000-8000-0000000a0001";
+  const MEETING = "00000000-0000-4000-8000-0000000b0001";
+
+  it("loads every follow-up (2,300), open and completed, in a stable order without duplicates", async () => {
+    const rows = many(2300, (i) => followUp({
+      created_at: stamp(i % 11), is_completed: i % 3 === 0, completed_at: i % 3 === 0 ? stamp(i) : null,
+    }));
+    const { db, requests } = fakeDb({ follow_ups: rows });
+    const loaded = await listFollowUps(db);
+    expect(loaded).toHaveLength(2300);
+    expect(new Set(loaded.map((f) => f.id)).size).toBe(2300);
+    expect(loaded.filter((f) => f.is_completed)).toHaveLength(767);
+    expect(requests()).toBe(3);
+    // A lower server cap still loads everything.
+    expect(await listFollowUps(fakeDb({ follow_ups: rows }, { maxRows: 300 }).db)).toHaveLength(2300);
+  });
+
+  it("filters by linked entry and by originating meeting before paging", async () => {
+    const rows = [
+      ...many(1200, () => followUp({ entity_id: ORBIT, entity_kind: "company" })),
+      ...many(1100, () => followUp({ meeting_note_id: MEETING, meeting_person_id: "p" })),
+      ...many(50, () => followUp()),
+    ];
+    const { db } = fakeDb({ follow_ups: rows });
+    expect(await listFollowUpsForEntity(db, ORBIT)).toHaveLength(1200);
+    expect(await listFollowUpsForMeeting(db, MEETING)).toHaveLength(1100);
+  });
+
+  it("never returns a partial list of follow-ups", async () => {
+    const rows = many(PAGE_SIZE + 5, () => followUp());
+    await expect(listFollowUps(fakeDb({ follow_ups: rows }, { failTable: "follow_ups", failTableOnPage: 2 }).db)).rejects.toBeInstanceOf(DataError);
+    await expect(listFollowUps(fakeDb({ follow_ups: rows }, { lieAboutCount: true }).db)).rejects.toThrow("Could not load all records");
+  });
+
+  it("rejects malformed ids before querying", async () => {
+    const { db, requests } = fakeDb({ follow_ups: [] });
+    await expect(listFollowUpsForEntity(db, "nope")).rejects.toMatchObject({ kind: "validation" });
+    await expect(listFollowUpsForMeeting(db, "")).rejects.toMatchObject({ kind: "validation" });
+    expect(requests()).toBe(0);
+  });
+});
+
+describe("workspace loading includes follow-ups", () => {
+  const zoe = person({ name: "Zoe Marlow" });
+  const harbor = company({ name: "Harbor Analytics" });
+  const meeting = note({ entity_id: zoe.id, kind: "meeting" });
+  const tables = () => ({
+    people: [zoe],
+    companies: [harbor],
+    tasks: [task({ name: "Data platform research" })],
+    notes: [meeting, note({ entity_id: harbor.id, entity_kind: "company" })],
+    follow_ups: [
+      followUp({ entity_id: harbor.id, entity_kind: "company", title: "Share notes with Harbor" }),
+      followUp({ entity_id: zoe.id, title: "Thank Zoe", is_completed: true, completed_at: "2026-11-30T09:00:00Z" }),
+      ...many(1050, () => followUp({ entity_id: zoe.id, meeting_note_id: meeting.id, meeting_person_id: zoe.id })),
+    ],
+  });
+
+  it.each(["task", "company", "person", "all"] as const)(
+    "loads open and completed follow-ups beyond 1,000 on the %s page, keeping the other data",
+    async (section) => {
+      const { db } = fakeDb(tables());
+      const data = await loadWorkspace(db, section);
+      expect(data.followUps).toHaveLength(1052);
+      expect(data.followUps.some((f) => f.is_completed)).toBe(true);
+      expect(data.followUps.some((f) => !f.is_completed)).toBe(true);
+      expect(data.people).toEqual([zoe]);
+      expect(data.companies).toEqual([harbor]);
+      expect(data.tasks).toHaveLength(1);
+      expect(data.notes.some((n) => n.id === meeting.id)).toBe(true); // meetings still loaded on every page
+    },
+  );
+
+  it("a follow-up loading failure fails the whole load instead of becoming an empty list", async () => {
+    await expect(loadWorkspace(fakeDb(tables(), { failTable: "follow_ups" }).db, "company")).rejects.toBeInstanceOf(DataError);
+    await expect(
+      loadWorkspace(fakeDb(tables(), { failTable: "follow_ups", failTableOnPage: 2 }).db, "person"),
+    ).rejects.toBeInstanceOf(DataError);
   });
 });

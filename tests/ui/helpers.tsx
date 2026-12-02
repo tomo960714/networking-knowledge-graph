@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { AutosaveProvider } from "@/components/autosave/autosave-provider";
 import { WorkspaceProvider } from "@/components/workspace/workspace-provider";
 import type {
-  CompanyRow, NoteRow, PersonRow, RelationshipRow, RelationshipTypeRow, TagRow, TaskRow,
+  CompanyRow, FollowUpRow, NoteRow, PersonRow, RelationshipRow, RelationshipTypeRow, TagRow, TaskRow,
 } from "@/lib/db/database.types";
 import { AutosaveRegistry } from "@/lib/autosave/registry";
 import type { WorkspaceData } from "@/lib/workspace/types";
@@ -36,6 +36,11 @@ export const relationship = (p: Partial<RelationshipRow> = {}): RelationshipRow 
   type_id: null, custom_label: "Related", is_directed: true, description: null, confidence: "hypothesis",
   source_note_id: null, source_note_kind: "meeting", created_at: T, updated_at: T, ...p,
 });
+export const followUp = (p: Partial<FollowUpRow> = {}): FollowUpRow => ({
+  id: uid(), owner_id: "u", entity_id: "", entity_kind: "person", title: "Follow up", description: null,
+  due_date: null, is_completed: false, completed_at: null, meeting_note_id: null, meeting_person_id: null,
+  meeting_note_kind: "meeting", created_at: T, updated_at: T, ...p,
+});
 
 export const BUILTIN_TYPES: RelationshipTypeRow[] = [
   ["works_at", "Works at", "person", "company", true],
@@ -54,7 +59,7 @@ export const BUILTIN_TYPES: RelationshipTypeRow[] = [
 export function workspace(p: Partial<WorkspaceData> = {}): WorkspaceData {
   return {
     tasks: [], companies: [], people: [], relationships: [], relationshipTypes: BUILTIN_TYPES,
-    tags: [], entityTags: [], notes: [], loadedAt: 1, ...p,
+    tags: [], entityTags: [], notes: [], followUps: [], loadedAt: 1, ...p,
   };
 }
 

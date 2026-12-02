@@ -148,6 +148,7 @@ npm run dev        # http://localhost:3000
 | `npm run test:e2e:perf` | Opt-in browser performance run (synthetic data) | Dedicated test project only |
 | `npm run test:e2e:report` | Open the last browser-test report | No |
 | `npm run verify:hosted` | Auth/RLS verification through the real Data API | Yes, with two temporary accounts |
+| `npm run verify:hosted:follow-ups` | Follow-up verification through the real Data API (needs `CONFIRM_TEST_PROJECT`) | Dedicated test project only, two temporary accounts |
 
 - **Browser tests** use a separate Supabase test project configured in
   `.env.e2e.local` (template: `.env.e2e.example`). The runner refuses to start
@@ -155,8 +156,9 @@ npm run dev        # http://localhost:3000
   account outside `@example.invalid`; it deletes only the records it tracked.
   See [E2E_TESTING.md](docs/E2E_TESTING.md).
 - **Hosted RLS verification** signs in as two temporary accounts and checks
-  that neither can read or change the other's data. See
-  [HOSTED_RLS_TESTING.md](docs/HOSTED_RLS_TESTING.md).
+  that neither can read or change the other's data. The follow-up
+  verification runs only against the test project in `.env.e2e.local`,
+  confirmed per run. See [HOSTED_RLS_TESTING.md](docs/HOSTED_RLS_TESTING.md).
 
 Prefer dedicated test projects over projects containing real user data for
 every test that touches a hosted database.
@@ -191,11 +193,14 @@ Under active development; run locally only.
 
 - The features listed above are implemented and covered by the automated
   test suite (`npm run check`).
-- Follow-ups are implemented at the database level only (verified locally
-  and on a hosted project with the SQL verification scripts); the
-  application does not use them yet.
+- Follow-ups: the database layer (verified locally and on a hosted project
+  with the SQL verification scripts) and the application infrastructure
+  (data access, validation, Server Actions, workspace state) are
+  implemented, covered by the automated tests and verified through the real
+  Data API on a dedicated test project. There is no user interface for them
+  yet.
 - The full browser test suite has not yet been re-run under the current test
-  configuration; hosted API verification does not yet cover follow-ups.
+  configuration.
 - The application has been used by a single user. Data isolation between
   accounts is enforced and tested, but it has not been operated as a
   multi-user service, and no production deployment has been configured or

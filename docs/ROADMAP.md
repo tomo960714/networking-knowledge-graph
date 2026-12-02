@@ -37,7 +37,11 @@ re-verified in a browser.
 - **Follow-ups.** The database layer is complete: table, ownership rules,
   completion timestamps and a retry-safe batch creation function
   (`create_follow_ups`), verified locally and on a hosted project with the SQL
-  verification scripts. Not yet built: data access, server actions and UI.
+  verification scripts. The application infrastructure is implemented and
+  covered by automated tests: data access, validation, Server Actions
+  (create, batch create, edit, re-link, complete, reopen, delete) and
+  workspace state, verified through the real Data API on a dedicated test
+  project. Not yet built: the user interface.
   See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
 
 ## Planned
@@ -58,8 +62,10 @@ automatic status changes.
 
 - The whole workspace is loaded per page; designed for personal-scale data
   (hundreds to low thousands of entries). Lists are not virtualized.
-- Two tabs editing the same field: the last save wins, and the other tab
-  shows the older value until reloaded (no cross-tab sync).
+- Two tabs or devices editing the same field: the last save wins, and the
+  other tab shows the older value until reloaded (no cross-tab sync). This
+  includes an autosave Retry, which can overwrite a newer edit made on
+  another device.
 - Graph positions changed on another device appear on the next full page
   load. Edges may cross nodes (no obstacle routing); there is no automatic
   re-arrange.
@@ -84,11 +90,9 @@ automatic status changes.
   conservative test configuration. Only the offline smoke tests have run
   under it. Features added since (People status view) are covered by
   component tests only.
-- **Hosted API verification of follow-ups:** `npm run verify:hosted` covers
-  the initial schema; follow-ups are verified at the SQL level only.
 - **Multi-user operation:** data isolation between accounts is enforced by RLS
   and tested (simulated locally, and with two real accounts through the
-  hosted API for the initial schema). The application has been used and
+  hosted API for the initial schema and for follow-ups). The application has been used and
   manually tested by a single user; it has not been operated or load-tested
   as a multi-user service.
 - **Deployment:** the application has only been run locally. No production

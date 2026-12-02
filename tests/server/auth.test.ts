@@ -104,6 +104,46 @@ describe("Server Actions verify the user first", () => {
   });
 });
 
+describe("existing Server Actions with the shared failure kinds", () => {
+  /** update(...).eq(...).select().single() and insert(...).select().single() resolving to `result`. */
+  const chain = (result: object) => {
+    const q: Record<string, unknown> = {};
+    for (const m of ["insert", "update", "delete", "eq", "select"]) q[m] = () => q;
+    q.single = async () => result;
+    q.then = (resolve: (v: unknown) => void) => resolve(result);
+    return q;
+  };
+  const ID = "00000000-0000-4000-8000-000000000001";
+
+  it("a deadlock while editing an entry is retryable, with no field errors", async () => {
+    signedIn();
+    from.mockReturnValue(chain({ data: null, error: { code: "40P01", message: "deadlock detected", details: "", hint: "" }, status: 409 }));
+    const { updateEntry } = await import("@/app/actions/entries");
+    expect(await updateEntry("company", ID, { name: "Fernway Logistics" })).toEqual({
+      ok: false, kind: "retryable", message: "The database was busy and the change was not applied. Please try again.",
+    });
+  });
+
+  it("a lost response while creating a note is an unknown outcome that does not invite a blind repeat", async () => {
+    signedIn();
+    from.mockReturnValue(chain({ data: null, error: { code: "", message: "TypeError: fetch failed", details: "", hint: "" }, status: 0 }));
+    const { createNote } = await import("@/app/actions/details");
+    const result = await createNote({ entity_id: ID, entity_kind: "person", body: "Met at the design meetup" });
+    expect(result).toMatchObject({ ok: false, kind: "unavailable" });
+    expect((result as { message: string }).message).toMatch(/Reload the page to check before repeating it/);
+  });
+
+  it("a rejected token on delete offers sign-in again without claiming the session expired", async () => {
+    signedIn();
+    from.mockReturnValue(chain({ data: null, error: { code: "PGRST303", message: "JWT expired", details: "", hint: "" }, status: 401 }));
+    const { deleteEntry } = await import("@/app/actions/entries");
+    const result = await deleteEntry("person", ID);
+    expect(result).toMatchObject({ ok: false, kind: "unauthorized" });
+    expect((result as { message: string }).message).not.toBe(SESSION_EXPIRED_MESSAGE);
+    expect((result as { message: string }).message).toMatch(/sign in again/);
+  });
+});
+
 describe("sign in / sign out", () => {
   const form = (fields: Record<string, string>) => {
     const fd = new FormData();

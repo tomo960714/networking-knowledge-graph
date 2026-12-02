@@ -12,7 +12,10 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/hosted/**/*.test.ts"],
+    // Only the initial-schema RLS check: it reads .env.local. The follow-up
+    // verification targets the TEST project and has its own config
+    // (vitest.hosted-follow-ups.config.mts); it must never run from here.
+    include: ["tests/hosted/rls.test.ts"],
     fileParallelism: false,
     sequence: { concurrent: false },
     // Generous: sign-in may wait out an Auth rate limit (up to ~105 s).

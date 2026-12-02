@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/actions/result";
-import type { AutosaveController, AutosaveOptions, AutosaveSnapshot, SaveOutcome } from "@/lib/autosave/controller";
+import {
+  SAVE_UNAVAILABLE_MESSAGE, type AutosaveController, type AutosaveOptions, type AutosaveSnapshot, type SaveOutcome,
+} from "@/lib/autosave/controller";
 import { AutosaveRegistry, type RegistrySummary } from "@/lib/autosave/registry";
 
 const RegistryContext = createContext<AutosaveRegistry | null>(null);
@@ -72,8 +74,9 @@ export function toSaveOutcome<R>(result: ActionResult<R>): SaveOutcome<R> {
       ? "validation"
       : result.kind === "unauthorized"
         ? "unauthorized"
-        : "server";
-  return { ok: false, kind, message: result.message, fieldErrors: result.fieldErrors };
+        : "server"; // includes retryable, unavailable, id_conflict: manual Retry only
+  const message = result.kind === "unavailable" ? SAVE_UNAVAILABLE_MESSAGE : result.message;
+  return { ok: false, kind, message, fieldErrors: result.fieldErrors };
 }
 
 /**

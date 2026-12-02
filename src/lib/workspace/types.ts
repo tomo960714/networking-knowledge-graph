@@ -1,6 +1,6 @@
 import type { EntityKind } from "@/lib/db/constants";
 import type {
-  CompanyRow, EntityTagRow, NoteRow, PersonRow, RelationshipRow, RelationshipTypeRow, TagRow, TaskRow,
+  CompanyRow, EntityTagRow, FollowUpRow, NoteRow, PersonRow, RelationshipRow, RelationshipTypeRow, TagRow, TaskRow,
 } from "@/lib/db/database.types";
 
 export type WorkspaceData = {
@@ -13,6 +13,8 @@ export type WorkspaceData = {
   entityTags: EntityTagRow[];
   /** Notes for the current section's entry kind only (all kinds on the network page). */
   notes: NoteRow[];
+  /** Every follow-up of the user, open and completed, linked to any entry. */
+  followUps: FollowUpRow[];
   loadedAt: number;
 };
 

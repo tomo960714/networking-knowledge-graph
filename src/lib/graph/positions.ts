@@ -9,7 +9,7 @@
  */
 
 import type { ActionResult } from "@/lib/actions/result";
-import type { AutosaveOptions, SaveOutcome } from "@/lib/autosave/controller";
+import { SAVE_UNAVAILABLE_MESSAGE, type AutosaveOptions, type SaveOutcome } from "@/lib/autosave/controller";
 import type { EntityKind } from "@/lib/db/constants";
 import type { NodePositionRow } from "@/lib/db/database.types";
 import { validateNodePosition } from "@/lib/validation/entities";
@@ -54,7 +54,7 @@ export function positionAutosaveOptions(
         const result = await send(items.slice(i, i + MAX_POSITIONS_PER_SAVE));
         if (!result.ok) {
           const kind = result.kind === "unauthorized" ? "unauthorized" : result.kind === "validation" || result.kind === "invalid" ? "validation" : "server";
-          return { ok: false, kind, message: result.message };
+          return { ok: false, kind, message: result.kind === "unavailable" ? SAVE_UNAVAILABLE_MESSAGE : result.message };
         }
       }
       // The saved values are exactly what was sent (same objects), so drafts

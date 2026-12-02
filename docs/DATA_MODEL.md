@@ -13,7 +13,7 @@ yet used by the application:
 | Built-in relationship types | Implemented |
 | Custom relationship *types* | Database and data-access layer only; not exposed in the UI, which offers custom *labels* instead |
 | `delete_task_keep_children` / `delete_task_subtree` | Implemented (three-option delete for parent tasks) |
-| `follow_ups` table and `create_follow_ups()` | Database and TypeScript types only; no data access or UI yet |
+| `follow_ups` table and `create_follow_ups()` | Data access, validation, Server Actions and workspace state implemented; no UI yet |
 
 See [ROADMAP.md](ROADMAP.md) for application status.
 
@@ -92,7 +92,7 @@ Three levels, which verify different things:
 | --- | --- | --- |
 | `tests/db/*` (part of `npm test`) | The real migrations, run in order in PGlite (in-process PostgreSQL 18): constraints, triggers, functions, deletion rules, and policy logic | Supabase roles and `auth.uid()` are **simulated** (`tests/db/helpers.ts`), so `rls-simulated.test.ts` verifies the policy logic, not hosted Supabase Auth |
 | `supabase/verification/*.sql` (run manually in the SQL Editor) | Schema, privileges and integrity rules on the hosted PostgreSQL version; integrity scripts roll back all their changes | Not exercised through the Data API with real sessions |
-| `npm run verify:hosted` ([HOSTED_RLS_TESTING.md](HOSTED_RLS_TESTING.md)) | Real Supabase Auth sessions and RLS through the Data API (PostgREST) with the publishable key | Currently covers the initial schema only, not `follow_ups` |
+| `npm run verify:hosted` ([HOSTED_RLS_TESTING.md](HOSTED_RLS_TESTING.md)) | Real Supabase Auth sessions and RLS through the Data API (PostgREST) with the publishable key | Covers the initial schema; follow-ups have a separate run, `npm run verify:hosted:follow-ups`, against a dedicated test project |
 
 PGlite runs PostgreSQL 18; hosted projects may run an earlier major version.
 Known difference: `ON DELETE RESTRICT` violations report `23503` up to 17 and
@@ -104,8 +104,14 @@ constraint name).
 Migration `supabase/migrations/20261130120000_follow_ups.sql`.
 **Status:** verified locally (PGlite tests) and applied to a hosted project,
 where the SQL verification scripts passed (pre-check, `11`, `01`, `12`).
-API-level verification through `npm run verify:hosted` is not yet extended
-to follow-ups. The application does not use the table yet (types only).
+The Data API path was verified on a dedicated hosted test project with
+`npm run verify:hosted:follow-ups` (two temporary accounts, real sessions,
+publishable key): operations, cross-user isolation, ownership and
+database-managed fields, retries, concurrent requests and error payloads;
+all checks passed and cleanup was complete. The application has the
+data-access layer, validation, Server Actions and workspace state for
+follow-ups (`src/lib/db/follow-ups.ts`, `src/lib/validation/follow-ups.ts`,
+`src/app/actions/follow-ups.ts`); the user interface is not built yet.
 
 The migration creates one table, three indexes, two functions, two
 triggers and one policy; it changes no existing table, policy, function, type
@@ -193,13 +199,35 @@ Database guarantees (tested locally, `tests/db/follow-ups.test.ts`):
   a value stored vs. null/omitted in the request (or the reverse) is a difference.
 - Duplicate ids within one request are rejected (`22023`).
 
-Application-layer obligations (for the follow-up UI, not yet implemented):
-- Generate ids once per confirmed set; reuse them for Retry; keep the items
-  unchanged while their outcome is unknown (an edited item with a reused id
-  would correctly fail as a conflict).
-- Disable submission while a request is in flight.
-- Warn about similar existing follow-ups (normalized title on the same entry
-  or from the same meeting); deliberate duplicates stay possible.
+Application layer (implemented): single and batch creation both call this
+function once; the data-access layer never generates ids, validates every
+item first (same limits, 1–50 items, no duplicate ids, no database-managed
+fields), and sends deterministic normalized values (so a retry sends exactly
+the same payload). The answer is matched to the request **by id** (the
+function returns request order, but the application does not depend on it);
+a missing, duplicate, unexpected or malformed row, or no rows at all, is an
+*unknown* outcome — never success, and never "nothing created".
+
+Failures are reported by kind. Each kind describes **this request only**; an
+earlier attempt with the same ids may still have created the items, so ids
+are never replaced:
+
+| Kind | Meaning for this request | Next step |
+| --- | --- | --- |
+| `validation`, `invalid` | Rejected; created nothing | Change the input, keep the ids |
+| `id_conflict` | Created nothing: an id belongs to a record with different content (possibly this item, created earlier and edited since) | Reload; never resend with new ids automatically |
+| `unauthorized` | Not signed in, or the token was rejected; created nothing | Sign in again, retry unchanged |
+| `retryable` | Serialization failure or deadlock (`40001`, `40P01`); rolled back | Retry unchanged |
+| `unavailable`, `unknown`, or the request itself failing | No usable answer; the items **may** exist | Retry unchanged to learn the outcome |
+
+A retry of an item that was completed meanwhile succeeds and returns the
+completed row; a retry of an item whose title, description, due date or
+linked entry was edited meanwhile is an `id_conflict`.
+
+Still to be done by the follow-up interface: keep the generated ids and items
+unchanged while the outcome is unknown, disable submission while a request is
+in flight, and warn about similar existing follow-ups (normalized title on the
+same entry or from the same meeting); deliberate duplicates stay possible.
 
 Limitations: the guarantees hold per call. A workflow spread over several
 requests (e.g. creating follow-ups, then changing a contact status) is not
