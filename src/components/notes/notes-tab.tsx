@@ -16,6 +16,7 @@ import { useEntryNavigation } from "@/components/workspace/entry-navigation";
 import { useWorkspace } from "@/components/workspace/workspace-provider";
 import type { EntityKind } from "@/lib/db/constants";
 import type { NoteRow } from "@/lib/db/database.types";
+import { noteRemovalCascade } from "@/lib/follow-ups/cascade";
 import { firstLine, formatNoteDate, relationshipsFromMeeting } from "@/lib/meetings/meetings";
 import { describeRelationship } from "@/lib/relationships/describe";
 import { todayIsoDate, validateNoteUpdate } from "@/lib/validation/entities";
@@ -126,7 +127,7 @@ export function NotesTab({
 function NoteCard({
   note, defaultOpen, reveal, onRevealed,
 }: { note: NoteRow; defaultOpen: boolean; reveal: boolean; onRevealed?: () => void }) {
-  const { dispatch } = useWorkspace();
+  const { data, dispatch } = useWorkspace();
   const registry = useAutosaveRegistry();
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(defaultOpen || reveal);
@@ -163,6 +164,8 @@ function NoteCard({
   };
 
   const isMeeting = note.kind === "meeting";
+  // Same rule as the workspace reducer (src/lib/follow-ups/cascade.ts).
+  const meetingFollowUps = isMeeting ? noteRemovalCascade(data.followUps, note.id).clearedMeeting.size : 0;
   const c = controller;
   const preview = isMeeting ? (firstLine(note.topics) ?? firstLine(note.body)) : firstLine(note.body);
   const title = `${isMeeting ? "Meeting" : "Note"} — ${formatNoteDate(note.note_date)}`;
@@ -203,7 +206,11 @@ function NoteCard({
         )}
       </div>
       {confirming && isMeeting && (
-        <p className="text-xs text-muted-foreground">Connections recorded from this meeting are kept; only their link to the meeting is removed.</p>
+        <p className="text-xs text-muted-foreground">
+          Connections recorded from this meeting are kept; only their link to the meeting is removed.
+          {meetingFollowUps > 0 &&
+            ` ${meetingFollowUps} follow-up${meetingFollowUps === 1 ? "" : "s"} from this meeting ${meetingFollowUps === 1 ? "is" : "are"} kept; only ${meetingFollowUps === 1 ? "its" : "their"} link to the meeting is removed.`}
+        </p>
       )}
       {open && (
         <>

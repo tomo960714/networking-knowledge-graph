@@ -13,7 +13,7 @@ yet used by the application:
 | Built-in relationship types | Implemented |
 | Custom relationship *types* | Database and data-access layer only; not exposed in the UI, which offers custom *labels* instead |
 | `delete_task_keep_children` / `delete_task_subtree` | Implemented (three-option delete for parent tasks) |
-| `follow_ups` table and `create_follow_ups()` | Data access, validation, Server Actions and workspace state implemented; no UI yet |
+| `follow_ups` table and `create_follow_ups()` | Implemented in the entry Overview (create, edit, complete / reopen, move, delete); batch creation is used by planned workflows |
 
 See [ROADMAP.md](ROADMAP.md) for application status.
 
@@ -111,7 +111,8 @@ database-managed fields, retries, concurrent requests and error payloads;
 all checks passed and cleanup was complete. The application has the
 data-access layer, validation, Server Actions and workspace state for
 follow-ups (`src/lib/db/follow-ups.ts`, `src/lib/validation/follow-ups.ts`,
-`src/app/actions/follow-ups.ts`); the user interface is not built yet.
+`src/app/actions/follow-ups.ts`) and the management interface in the entry
+Overview (`src/components/follow-ups/`).
 
 The migration creates one table, three indexes, two functions, two
 triggers and one policy; it changes no existing table, policy, function, type
@@ -224,10 +225,15 @@ A retry of an item that was completed meanwhile succeeds and returns the
 completed row; a retry of an item whose title, description, due date or
 linked entry was edited meanwhile is an `id_conflict`.
 
-Still to be done by the follow-up interface: keep the generated ids and items
-unchanged while the outcome is unknown, disable submission while a request is
-in flight, and warn about similar existing follow-ups (normalized title on the
-same entry or from the same meeting); deliberate duplicates stay possible.
+The create dialog follows this contract (`src/lib/follow-ups/create-attempt.ts`):
+one id per attempt, generated on the first submission; the content is locked
+while the outcome is uncertain, and Retry sends the identical request; a
+later definitive rejection does not end the uncertainty; "Check whether it
+was saved" reads the id from the server (`findFollowUp`), and only that
+read — never possibly stale page data — can resolve it; a new id is
+generated only through an explicit "Save as new" after a checked id
+conflict. Similar open follow-ups of the same entry (normalized title) are
+reported as an advisory warning; deliberate duplicates stay possible.
 
 Limitations: the guarantees hold per call. A workflow spread over several
 requests (e.g. creating follow-ups, then changing a contact status) is not

@@ -34,6 +34,11 @@ account is a private workspace; the application is not a shared or team CRM.
 - **Notes and meetings:** dated notes on any entry; structured meeting notes
   for people; relationships can record the meeting they came from; a
   networking summary per person.
+- **Follow-ups** at the top of every entry's Overview: grouped into
+  overdue, upcoming, no due date and completed (by the browser's local
+  date), with create, edit, complete / reopen, move to another entry and
+  delete; links to the meeting a follow-up came from; similar-title
+  warnings; retry-safe creation.
 - **Tags** for companies and people; contact-status filtering and grouping
   for people.
 - **Interactive graph:** full and focused views (depth 1–3), search,
@@ -194,11 +199,13 @@ Under active development; run locally only.
 - The features listed above are implemented and covered by the automated
   test suite (`npm run check`).
 - Follow-ups: the database layer (verified locally and on a hosted project
-  with the SQL verification scripts) and the application infrastructure
-  (data access, validation, Server Actions, workspace state) are
-  implemented, covered by the automated tests and verified through the real
-  Data API on a dedicated test project. There is no user interface for them
-  yet.
+  with the SQL verification scripts), the application infrastructure
+  (verified through the real Data API on a dedicated test project) and the
+  management interface in the entry Overview are implemented. The interface
+  is covered by component tests in a simulated browser (jsdom) and its main
+  workflows passed manual acceptance testing in a browser; it is not covered
+  by automated browser tests. The after-meeting workflow (next), dashboard
+  and meeting preparation are planned.
 - The full browser test suite has not yet been re-run under the current test
   configuration.
 - The application has been used by a single user. Data isolation between

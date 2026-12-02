@@ -18,6 +18,15 @@ re-verified in a browser.
 - **Notes and meetings:** dated notes on any entry; structured meeting notes
   for people (topics, recommendations, takeaways, next steps); relationships
   can reference the meeting they came from; networking summary per person.
+- **Follow-ups** in every entry's Overview: groups for overdue, upcoming
+  (every future date), no due date and completed, using the browser's local
+  calendar date (updated at midnight); create, edit, complete / reopen, move
+  to another task, company or person, and delete, each shown only after the
+  server confirmed it; a link to the originating meeting; advisory warnings
+  for open follow-ups with the same title; retry-safe creation (one id per
+  attempt, locked content while the outcome is uncertain, "check whether it
+  was saved", explicit "save as new" after an id conflict); follow-up counts
+  in entry and meeting deletion confirmations.
 - **Tags** for companies and people.
 - **Interactive network graph:** full and focused views (depth 1–3),
   search, strict/contextual filters, collapsible task hierarchies, grouped
@@ -34,24 +43,19 @@ re-verified in a browser.
 
 ## In progress
 
-- **Follow-ups.** The database layer is complete: table, ownership rules,
-  completion timestamps and a retry-safe batch creation function
-  (`create_follow_ups`), verified locally and on a hosted project with the SQL
-  verification scripts. The application infrastructure is implemented and
-  covered by automated tests: data access, validation, Server Actions
-  (create, batch create, edit, re-link, complete, reopen, delete) and
-  workspace state, verified through the real Data API on a dedicated test
-  project. Not yet built: the user interface.
-  See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
+- **Follow-ups (remaining parts).** The database layer, the application
+  infrastructure (verified through the real Data API on a dedicated test
+  project) and the management interface in the entry Overview are done.
+  Still to come: follow-ups suggested after a meeting, the dashboard and
+  meeting preparation (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
 
 ## Planned
 
-- Follow-up management in the entry panels (overdue, upcoming, no date,
-  completed), with similar-follow-up warnings.
+- An after-meeting workflow: record follow-ups (and status changes) right
+  after a meeting.
 - A dashboard as the default page: overdue and upcoming follow-ups, recent
   meetings, and reconnect suggestions (based on recorded meetings).
-- Meeting preparation (printable summary from existing data) and an
-  after-meeting workflow.
+- Meeting preparation (printable summary from existing data).
 - Later: an opportunities view (capability → company → contact), an activity
   timeline, further graph enhancements.
 
@@ -77,7 +81,12 @@ automatic status changes.
 - The task-cycle check is not protected against two concurrent re-parenting
   transactions.
 - Switching to another entry while a connection form is open closes the form
-  without asking.
+  without asking. Follow-up dialogs block switching inside the app, but the
+  browser's Back / Forward buttons still close them without asking — also a
+  creation whose outcome is uncertain (if it was saved, it appears after the
+  next reload).
+- Follow-up groups depend on the browser's local date, so they appear right
+  after the page has loaded (not in the server-rendered page).
 - A database outage during autosave shows "Save failed" with Retry (not
   retried automatically).
 - Sessions depend on an accurate system clock.
@@ -85,6 +94,14 @@ automatic status changes.
 
 ## Deferred verification
 
+- **Follow-up interface:** covered by component tests in a simulated browser
+  (jsdom), and its main workflows (create, group, edit, complete / reopen,
+  duplicate warnings, move, delete, deletion counts, unsaved-form
+  protection, persistence after reload, layout) passed manual acceptance
+  testing in a browser. Not covered by automated browser tests, and not
+  manually verified: screen-reader announcements and detailed keyboard /
+  focus behaviour, uncertain-outcome recovery after a lost response, and
+  regrouping at local midnight (these are covered by component tests only).
 - **Browser end-to-end suite:** the full authenticated Playwright suite and
   the performance suite have not been re-run under the current, more
   conservative test configuration. Only the offline smoke tests have run

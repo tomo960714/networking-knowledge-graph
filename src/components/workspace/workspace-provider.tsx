@@ -8,6 +8,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
 import type { EntityKind } from "@/lib/db/constants";
+import { applyFollowUpCascade, entryRemovalCascade, noteRemovalCascade } from "@/lib/follow-ups/cascade";
 import type {
   EntityTagRow, FollowUpRow, NoteRow, RelationshipRow, RelationshipTypeRow, TagRow, TaskRow,
 } from "@/lib/db/database.types";
@@ -58,11 +59,6 @@ function upsertMany<T extends { id: string }>(list: T[], rows: readonly T[]): T[
   return [...next, ...incoming.values()];
 }
 
-/** Mirrors ON DELETE SET NULL of follow_ups_meeting_fkey: only the meeting reference is cleared. */
-function clearMeeting(f: FollowUpRow): FollowUpRow {
-  return { ...f, meeting_note_id: null, meeting_person_id: null };
-}
-
 export function workspaceReducer(state: WorkspaceData, action: Action): WorkspaceData {
   switch (action.type) {
     case "reset":
@@ -72,13 +68,13 @@ export function workspaceReducer(state: WorkspaceData, action: Action): Workspac
       return { ...state, [key]: upsert(state[key] as EntryRow[], action.row) };
     }
     case "removeEntries": {
-      // Mirrors the database cascades. A deleted entry takes its follow-ups;
-      // a deleted person also takes their meetings, so follow-ups linked to
-      // surviving entries keep everything except the meeting reference.
-      // With "keep subtasks" only the task itself is in `ids`, so the
-      // subtasks keep their follow-ups.
+      // Mirrors the database cascades (rules shared with the deletion
+      // confirmations, src/lib/follow-ups/cascade.ts). A deleted entry takes
+      // its follow-ups; a deleted person also takes their meetings, so
+      // follow-ups linked to surviving entries keep everything except the
+      // meeting reference. With "keep subtasks" only the task itself is in
+      // `ids`, so the subtasks keep their follow-ups.
       const ids = new Set(action.ids);
-      const removedNotes = new Set(state.notes.filter((n) => ids.has(n.entity_id)).map((n) => n.id));
       return {
         ...state,
         tasks: state.tasks.filter((t) => !ids.has(t.id)),
@@ -87,14 +83,7 @@ export function workspaceReducer(state: WorkspaceData, action: Action): Workspac
         relationships: state.relationships.filter((r) => !ids.has(r.source_id) && !ids.has(r.target_id)),
         entityTags: state.entityTags.filter((t) => !ids.has(t.entity_id)),
         notes: state.notes.filter((n) => !ids.has(n.entity_id)),
-        followUps: state.followUps
-          .filter((f) => !ids.has(f.entity_id))
-          .map((f) =>
-            (f.meeting_person_id !== null && ids.has(f.meeting_person_id)) ||
-            (f.meeting_note_id !== null && removedNotes.has(f.meeting_note_id))
-              ? clearMeeting(f)
-              : f,
-          ),
+        followUps: applyFollowUpCascade(state.followUps, entryRemovalCascade(state.followUps, state.notes, ids)),
       };
     }
     case "reparentChildren":
@@ -113,7 +102,7 @@ export function workspaceReducer(state: WorkspaceData, action: Action): Workspac
         relationships: state.relationships.map((r) =>
           r.source_note_id === action.id ? { ...r, source_note_id: null } : r,
         ),
-        followUps: state.followUps.map((f) => (f.meeting_note_id === action.id ? clearMeeting(f) : f)),
+        followUps: applyFollowUpCascade(state.followUps, noteRemovalCascade(state.followUps, action.id)),
       };
     case "upsertRelationship":
       return { ...state, relationships: upsert(state.relationships, action.relationship) };

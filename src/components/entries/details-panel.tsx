@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Trash2, X } from "lucide-react";
 import { ConnectionsTab } from "@/components/connections/connections-tab";
+import { FollowUpsSection } from "@/components/follow-ups/follow-ups-section";
 import { KIND_ICON } from "@/components/connections/entry-picker";
 import { AutosaveSelect } from "@/components/autosave/fields";
 import { SaveStatus } from "@/components/autosave/save-status";
@@ -92,7 +93,8 @@ export function DetailsPanel({
           <TabsTrigger value="notes">Notes{notes > 0 && ` (${notes})`}</TabsTrigger>
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <TabsContent value="overview">
+          <TabsContent value="overview" className="grid gap-4">
+            <FollowUpsSection entity={{ id: row.id, kind, name }} />
             {kind === "task" && (
               <TaskOverview task={row as TaskRow} controller={controller} onAddSubtask={() => setAddingSubtask(true)} onSelect={onSelect} />
             )}

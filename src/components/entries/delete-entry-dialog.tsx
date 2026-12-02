@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/components/workspace/workspace-provider";
 import type { EntityKind } from "@/lib/db/constants";
+import { entryRemovalCascade } from "@/lib/follow-ups/cascade";
 import { descendantIds } from "@/lib/tasks/tree";
 import { KIND_LABEL } from "@/lib/workspace/types";
 import { entryKey } from "./use-entry-autosave";
@@ -47,6 +48,11 @@ export function DeleteEntryDialog({
   const subtreeConnections = data.relationships.filter(
     (r) => subtreeIds.includes(r.source_id) || subtreeIds.includes(r.target_id),
   ).length;
+  // Same rules as the workspace reducer (src/lib/follow-ups/cascade.ts).
+  const own = entryRemovalCascade(data.followUps, data.notes, [id]);
+  const subtree = childCount > 0 ? entryRemovalCascade(data.followUps, data.notes, subtreeIds) : own;
+  const showsFollowUps =
+    own.deleted.size + own.clearedMeeting.size + (childCount > 0 ? subtree.deleted.size + subtree.clearedMeeting.size : 0) > 0;
 
   const run = async (choice: Choice) => {
     setPending(choice);
@@ -94,14 +100,34 @@ export function DeleteEntryDialog({
                     total). Choose what happens to them.
                   </p>
                   <ul className="list-inside list-disc text-muted-foreground">
-                    <li><strong>Keep subtasks:</strong> they move up to {task?.parent_id ? `“${entries.get(task.parent_id)?.name}”` : "the top level"}.</li>
-                    <li><strong>Delete subtree:</strong> removes all {subtreeIds.length} tasks and their {subtreeConnections} connection(s) and notes.</li>
+                    <li>
+                      <strong>Keep subtasks:</strong> they move up to {task?.parent_id ? `“${entries.get(task.parent_id)?.name}”` : "the top level"}.
+                      {own.deleted.size > 0 && ` Its own ${count(own.deleted.size, "follow-up")} ${own.deleted.size === 1 ? "is" : "are"} deleted; the subtasks keep theirs.`}
+                    </li>
+                    <li>
+                      <strong>Delete subtree:</strong> removes all {subtreeIds.length} tasks and their {subtreeConnections} connection(s) and notes
+                      {subtree.deleted.size > 0 ? `, and ${count(subtree.deleted.size, "follow-up")} linked to them.` : "."}
+                    </li>
                   </ul>
                 </>
               ) : (
-                <p>
-                  This also removes its {connectionCount} connection{connectionCount === 1 ? "" : "s"}, notes and tag
-                  assignments. Other {KIND_LABEL.task.many.toLowerCase()}, companies and people are not affected.
+                <>
+                  <p>
+                    This also removes its {connectionCount} connection{connectionCount === 1 ? "" : "s"}, notes and tag
+                    assignments. Other {KIND_LABEL.task.many.toLowerCase()}, companies and people are not affected.
+                  </p>
+                  {own.deleted.size > 0 && <p>Its {count(own.deleted.size, "follow-up")} {own.deleted.size === 1 ? "is" : "are"} deleted too.</p>}
+                  {own.clearedMeeting.size > 0 && (
+                    <p>
+                      {count(own.clearedMeeting.size, "follow-up")} on other entries {own.clearedMeeting.size === 1 ? "is" : "are"} kept;
+                      only {own.clearedMeeting.size === 1 ? "its" : "their"} link to this person&apos;s meetings is removed.
+                    </p>
+                  )}
+                </>
+              )}
+              {showsFollowUps && (
+                <p className="text-xs text-muted-foreground">
+                  Follow-up counts are based on the data loaded in this tab; the database removes whatever exists when you confirm.
                 </p>
               )}
               {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -123,3 +149,5 @@ export function DeleteEntryDialog({
     </AlertDialog>
   );
 }
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

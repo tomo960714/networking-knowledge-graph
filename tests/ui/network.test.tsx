@@ -56,6 +56,11 @@ const details = {
   deleteTag: vi.fn(), addTagToEntity: vi.fn(), removeTagFromEntity: vi.fn(),
 };
 vi.mock("@/app/actions/entries", () => entries);
+// The details panel now includes follow-ups; their actions are not used here.
+vi.mock("@/app/actions/follow-ups", () => ({
+  createFollowUp: vi.fn(), createFollowUps: vi.fn(), findFollowUp: vi.fn(), updateFollowUp: vi.fn(),
+  relinkFollowUp: vi.fn(), completeFollowUp: vi.fn(), reopenFollowUp: vi.fn(), deleteFollowUp: vi.fn(),
+}));
 vi.mock("@/app/actions/details", () => details);
 
 const { NetworkScreen } = await import("@/components/network/network-view");

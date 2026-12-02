@@ -54,6 +54,7 @@ function chain(result: { data: unknown; error: unknown; status?: number }) {
     q[m] = (...args: unknown[]) => { calls[m] = args; return q; };
   }
   q.single = async () => { calls.single = []; return result; };
+  q.maybeSingle = async () => { calls.maybeSingle = []; return result; };
   q.then = (resolve: (v: unknown) => void) => resolve(result); // delete(...).select("id") is awaited directly
   return { q, calls };
 }
@@ -80,6 +81,7 @@ describe("authentication", () => {
       a.completeFollowUp(FU1),
       a.reopenFollowUp(FU1),
       a.deleteFollowUp(FU1),
+      a.findFollowUp(FU1),
     ]);
     for (const result of results) {
       expect(result).toEqual({ ok: false, kind: "unauthorized", message: SESSION_EXPIRED_MESSAGE });
@@ -417,6 +419,39 @@ describe("edits, completion and deletion", () => {
     from.mockReturnValue(q);
     const { updateFollowUp } = await actions();
     expect(await updateFollowUp(FU1, { title: "x" })).toMatchObject({ ok: false, kind: "unavailable" });
+  });
+});
+
+describe("findFollowUp (reconciling an uncertain creation)", () => {
+  it("returns the follow-up with that id, or null when the user has none", async () => {
+    signedIn();
+    const a = await actions();
+    const found = chain({ data: row(), error: null, status: 200 });
+    from.mockReturnValueOnce(found.q);
+    expect(await a.findFollowUp(FU1)).toEqual({ ok: true, data: row() });
+    expect(found.calls.eq).toEqual(["id", FU1]);
+    expect(found.calls.maybeSingle).toEqual([]);
+
+    from.mockReturnValueOnce(chain({ data: null, error: null, status: 200 }).q);
+    expect(await a.findFollowUp(FU1)).toEqual({ ok: true, data: null });
+  });
+
+  it("a failed or unreadable read is an error, never 'not found'", async () => {
+    signedIn();
+    const a = await actions();
+    from.mockReturnValueOnce(chain({ data: null, error: { message: "", code: "", details: "", hint: "" }, status: 0 }).q);
+    expect(await a.findFollowUp(FU1)).toMatchObject({ ok: false, kind: "unavailable" });
+    from.mockReturnValueOnce(chain({ data: null, error: pgError("PGRST303", "JWT expired"), status: 401 }).q);
+    expect(await a.findFollowUp(FU1)).toMatchObject({ ok: false, kind: "unauthorized" });
+    from.mockReturnValueOnce(chain({ data: { id: NIKO }, error: null, status: 200 }).q);
+    expect(await a.findFollowUp(FU1)).toMatchObject({ ok: false, kind: "unavailable" });
+  });
+
+  it("validates the id before any query", async () => {
+    signedIn();
+    const a = await actions();
+    expect(await a.findFollowUp("not-a-uuid")).toMatchObject({ ok: false, kind: "validation" });
+    expect(from).not.toHaveBeenCalled();
   });
 });
 

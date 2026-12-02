@@ -27,6 +27,14 @@ export async function createFollowUps(items: unknown): Promise<ActionResult<Foll
   return runAction((db) => followUps.createFollowUps(db, items));
 }
 
+/**
+ * Reads one follow-up by id (null if the user has none with that id). Lets
+ * the create dialog check whether an uncertain creation was saved.
+ */
+export async function findFollowUp(id: unknown): Promise<ActionResult<FollowUpRow | null>> {
+  return runAction((db) => followUps.findFollowUp(db, id));
+}
+
 /** Edits title, description and/or due date. */
 export async function updateFollowUp(id: unknown, patch: unknown): Promise<ActionResult<FollowUpRow>> {
   return runAction((db) => followUps.updateFollowUp(db, id, patch));

@@ -110,6 +110,16 @@ graph would treat entries as unplaced and overwrite their saved positions.
   deletes mirror the database cascades (e.g. deleting a meeting clears the
   meeting reference of its follow-ups; deleting an entry removes its
   follow-ups).
+- Local deletes and the deletion confirmations share one set of cascade
+  rules for follow-ups (`src/lib/follow-ups/cascade.ts`): the counts shown
+  before deleting a person, company, task, task subtree or meeting are
+  computed exactly as the reducer applies them afterwards.
+- Follow-up changes are server-confirmed, not optimistic: the list changes
+  only with the row the database returned. Dates are grouped by the
+  browser's local calendar date (`src/lib/dates/local-date.ts`, which also
+  provides the dashboard's 7-day window); date-only due dates are never
+  converted to timestamps, and the date-based groups render only in the
+  browser, so server and browser output agree.
 - Selection and filters that should survive navigation live in the URL
   (`?selected=…`, `?note=…`, `?status=…`, `?group=status`), updated through
   the History API without a reload.

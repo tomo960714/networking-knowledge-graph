@@ -18,6 +18,11 @@ vi.mock("@/app/actions/entries", () => ({
   updateEntry: (...args: unknown[]) => updateEntry(...args),
   createEntry: vi.fn(), deleteEntry: vi.fn(), deleteTaskKeepChildren: vi.fn(), deleteTaskSubtree: vi.fn(),
 }));
+// The details panel now includes follow-ups; their actions are not used here.
+vi.mock("@/app/actions/follow-ups", () => ({
+  createFollowUp: vi.fn(), createFollowUps: vi.fn(), findFollowUp: vi.fn(), updateFollowUp: vi.fn(),
+  relinkFollowUp: vi.fn(), completeFollowUp: vi.fn(), reopenFollowUp: vi.fn(), deleteFollowUp: vi.fn(),
+}));
 vi.mock("@/app/actions/details", () => ({
   createNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn(), createRelationship: vi.fn(),
   updateRelationship: vi.fn(), deleteRelationship: vi.fn(), createTag: vi.fn(), renameTag: vi.fn(),

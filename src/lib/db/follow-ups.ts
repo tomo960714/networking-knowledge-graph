@@ -101,6 +101,24 @@ export async function listFollowUpsForMeeting(db: DbClient, meetingNoteId: strin
   return listQuery(db, (q) => q.eq("meeting_note_id", id));
 }
 
+/**
+ * One follow-up by id, or null when the signed-in user has none with that id
+ * (RLS hides other users' rows). Used to reconcile a creation whose outcome
+ * is uncertain: unlike a page refresh, a failed read is an error here, never
+ * an empty answer.
+ */
+export async function findFollowUp(db: DbClient, id: unknown): Promise<FollowUpRow | null> {
+  const followUpId = validated(validateFollowUpId(id));
+  const result = await db.from("follow_ups").select("*").eq("id", followUpId).maybeSingle();
+  if (result.error) throw fromPostgrestError(result.error, result.status);
+  const row = result.data as FollowUpRow | null;
+  if (row === null) return null;
+  if (typeof row !== "object" || typeof row.id !== "string" || row.id.toLowerCase() !== followUpId) {
+    throw new DataError("unavailable", "The server's answer was unreadable. Try again.");
+  }
+  return row;
+}
+
 // -----------------------------------------------------------------------------
 // Creation (create_follow_ups RPC)
 // -----------------------------------------------------------------------------
