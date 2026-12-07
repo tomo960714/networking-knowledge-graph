@@ -84,13 +84,18 @@ re-verified in a browser.
 - **Follow-ups (remaining parts).** The database layer, the application
   infrastructure (verified through the real Data API on a dedicated test
   project), the management interface in the entry Overview and the
-  after-meeting workflow, the dashboard and meeting preparation are done.
+  after-meeting workflow, the dashboard and meeting preparation are done —
+  all planned feature implementations of this milestone are complete.
   Still to come: the verification step and the alpha deployment (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
 
 ## Planned
 
 - A verification step (next): detailed manual acceptance of the dashboard
-  and meeting preparation (including print preview), and the remaining
+  and meeting preparation (including comprehensive print verification),
+  the hosted verification of the batch read used by the after-meeting
+  workflow, a review of the person Overview's networking summary (it
+  still treats a meeting dated in the future as the most recent one,
+  unlike meeting preparation and the dashboard), and the remaining
   deferred checks listed below.
 - A first, invite-only alpha deployment (not yet configured).
 - Later: an opportunities view (capability → company → contact), an activity
@@ -192,9 +197,18 @@ automatic status changes.
 - **Meeting preparation:** covered by unit tests and component tests in a
   simulated browser (jsdom), including the structure prepared for printing
   (collapsed and "Show all" content kept in the page and marked for print).
-  Not yet tested in a real browser; print output (layout, page breaks,
-  black-on-white output, PDF) and screen-reader behaviour are unverified.
-  The protected-route browser test definition was extended but not run.
+  Preliminary manual checks in a browser passed: opening it from a
+  person's Overview, the recorded identity, meeting history and
+  follow-ups, expanding earlier meetings and long descriptions, links to
+  related entries and originating meetings, back to the person, and an
+  inspection of the print preview (collapsed content included, no clipping
+  or application navigation in the inspected printout). Still to be done in
+  the planned verification step: detailed manual acceptance and
+  comprehensive print verification (different content lengths, page
+  breaks, light and dark themes, other browsers, PDF output). Not manually
+  verified: screen-reader behaviour and advanced accessibility, all date
+  boundaries, all sign-in and not-found scenarios. The protected-route
+  browser test definition was extended but not run.
 - **Browser end-to-end suite:** the full authenticated Playwright suite and
   the performance suite have not been re-run under the current, more
   conservative test configuration. Only the offline smoke tests have run

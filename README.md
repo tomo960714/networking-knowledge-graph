@@ -235,9 +235,14 @@ Under active development; run locally only.
   manual acceptance testing is still pending. It is not covered by
   automated browser tests.
 - Meeting preparation: implemented and covered by unit and component tests
-  (jsdom); not yet tested in a real browser, and its print output (layout,
-  page breaks, PDF) has not been checked in a print preview. Not covered by
-  automated browser tests.
+  (jsdom); preliminary manual checks in a browser passed, including an
+  inspection of the print preview. Detailed manual acceptance and
+  comprehensive print verification (different content lengths, themes,
+  browsers and PDF output) are still pending. Not covered by automated
+  browser tests.
+- All planned features of the current milestone are implemented; the next
+  step is a verification phase, followed by an invite-only alpha
+  deployment.
 - The full browser test suite has not yet been re-run under the current test
   configuration.
 - The application has been used by a single user. Data isolation between
