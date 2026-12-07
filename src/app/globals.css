@@ -132,3 +132,65 @@ body {
     @apply font-sans;
   }
 }
+/*
+ * Printing the meeting preparation page (/people/<id>/prepare). Scoped with
+ * :has() to pages containing [data-prep-root], so other pages print as before.
+ * - The app frame's fixed height and scroll containers are unclipped, so long
+ *   content flows over several pages; navigation, toasts and screen-only
+ *   controls are hidden.
+ * - Black on white in either theme (light token values).
+ * - Collapsed disclosures and "Show all" remainders ([data-print-expand]) are
+ *   printed in full; on screen they stay hidden (and out of the tab order).
+ */
+@media print {
+  html:has([data-prep-root]),
+  html:has([data-prep-root]) .dark,
+  html.dark:has([data-prep-root]) {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0 0 0);
+    --muted: oklch(1 0 0);
+    --muted-foreground: oklch(0.35 0 0);
+    --primary: oklch(0 0 0);
+    --border: oklch(0.8 0 0);
+    color-scheme: light;
+  }
+  body:has([data-prep-root]) {
+    background: white;
+    color: black;
+    font-size: 11pt;
+  }
+  body:has([data-prep-root]) [data-app-frame],
+  body:has([data-prep-root]) [data-app-main],
+  body:has([data-prep-root]) [data-prep-scroll] {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  body:has([data-prep-root]) [data-app-nav],
+  body:has([data-prep-root]) [data-sonner-toaster] {
+    display: none !important;
+  }
+  [data-prep-root] [data-print-expand][hidden] {
+    display: block !important;
+  }
+  [data-prep-root] li[data-print-expand][hidden] {
+    display: list-item !important;
+  }
+  [data-prep-root] {
+    overflow-wrap: anywhere;
+  }
+  [data-prep-root] [data-print-keep] {
+    break-inside: avoid;
+  }
+  [data-prep-root] h2,
+  [data-prep-root] h3 {
+    break-after: avoid;
+  }
+  [data-prep-root] a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

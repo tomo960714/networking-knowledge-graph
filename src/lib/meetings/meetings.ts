@@ -35,6 +35,15 @@ export function meetingLabel(note: Pick<NoteRow, "note_date" | "topics">): strin
   return topic ? `${date} — ${topic}` : `Meeting — ${date}`;
 }
 
+/**
+ * Deterministic newest-first order for notes and meetings: recorded date
+ * (date-only, compared as text), then creation time, then id. Never uses
+ * `updated_at`. Shared by the dashboard and meeting preparation.
+ */
+export function compareNotesNewestFirst(a: NoteRow, b: NoteRow): number {
+  return b.note_date.localeCompare(a.note_date) || b.created_at.localeCompare(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 const newestFirst = (a: NoteRow, b: NoteRow) =>
   b.note_date.localeCompare(a.note_date) || b.created_at.localeCompare(a.created_at);
 

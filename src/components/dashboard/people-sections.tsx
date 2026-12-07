@@ -9,7 +9,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { ClipboardList, Plus } from "lucide-react";
 import { STATUS_LABEL } from "@/components/entries/overviews";
 import { FollowUpDialog } from "@/components/follow-ups/follow-up-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { useEntryNavigation } from "@/components/workspace/entry-navigation";
 import { useWorkspace } from "@/components/workspace/workspace-provider";
 import type { PeopleOverview, RecentMeeting, ReconnectSuggestion, RecommendedContact, ReferralContext } from "@/lib/dashboard/derive";
 import { formatCalendarDate } from "@/lib/dates/local-date";
+import { prepareHref } from "@/lib/meeting-prep/href";
 import { meetingLabel } from "@/lib/meetings/meetings";
 import { peopleStatusHref } from "@/lib/people/status-view";
 import type { EntryRef } from "@/lib/workspace/types";
@@ -89,17 +90,25 @@ export function ReconnectSection({ suggestions, announce }: {
                 {s.latestNote && (
                   <p className="text-xs text-muted-foreground">Latest note: {formatCalendarDate(s.latestNote.note_date)}</p>
                 )}
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="justify-self-start"
-                  onClick={() => startCreate(s)}
-                  aria-label={`Add follow-up for ${s.person.name}`}
-                  data-reconnect-add
-                >
-                  <Plus className="size-3" aria-hidden /> Add follow-up…
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => startCreate(s)}
+                    aria-label={`Add follow-up for ${s.person.name}`}
+                    data-reconnect-add
+                  >
+                    <Plus className="size-3" aria-hidden /> Add follow-up…
+                  </Button>
+                  <Link
+                    href={prepareHref(s.person.id)}
+                    aria-label={`Prepare for meeting with ${s.person.name}`}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  >
+                    <ClipboardList className="size-3" aria-hidden /> Prepare
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

@@ -106,7 +106,7 @@ graph would treat entries as unplaced and overwrite their saved positions.
 ## Workspace state
 
 - Each section page (`/dashboard`, `/network`, `/tasks`, `/companies`,
-  `/people`) loads
+  `/people`, and meeting preparation) loads
   the whole workspace on the server in one parallel batch
   (`src/lib/workspace/load.ts`): entries, relationships, types, tags, the
   section's notes, all meeting notes and all follow-ups (open and
@@ -160,6 +160,39 @@ graph would treat entries as unplaced and overwrite their saved positions.
   (the row, its neighbours in the visible list, the section heading),
   skipping anything hidden; collapsed sections are never expanded by a
   change. Section headings are focusable targets for the summary links.
+
+## Meeting preparation
+
+- **Route:** `/people/[personId]/prepare` (under People: no navigation item
+  of its own). The page calls `requireSession()`, reuses
+  `loadWorkspace(db, "person")` (RLS, complete pagination, a failure goes to
+  the error page) and looks the person up in that load. A missing, deleted,
+  invalid or another account's id is simply not in the load and gets the
+  same `notFound()` page; no query uses the raw id.
+- **Server-side selection** (`selectPreparation`, `src/lib/meeting-prep/`):
+  only the selected person's context reaches the browser — their recorded
+  fields, tags, meetings and notes, follow-ups linked to them or from a
+  meeting with them (one filter, so each appears once), and their direct
+  relationships grouped per counterpart. Other entries become narrow
+  references (id, kind, name; task path), and another person's meeting only
+  id, owner, date and label. No `WorkspaceProvider`: the page is read-only
+  and calls no Server Actions.
+- **Browser derivation** (`derivePreparation`): with the local date
+  (`useLocalToday`, updated at midnight): meetings dated today or earlier are
+  past, later ones future-dated; the last past meeting and days since; open
+  follow-up groups (`groupFollowUps`); follow-ups completed on or after the
+  last meeting's date (`localDateOf`), not after today. Meetings and notes
+  share one comparator with the dashboard (`compareNotesNewestFirst`: date,
+  creation time, id).
+- **Printing:** `window.print()`. Collapsed disclosures and "Show all"
+  remainders are rendered with `hidden` and `data-print-expand`; a print
+  stylesheet scoped to pages containing `[data-prep-root]` (`globals.css`)
+  shows them, hides navigation and screen-only controls, unclips the app
+  frame's height / overflow (`data-app-*` hooks) and uses light,
+  black-on-white tokens.
+- **Entry points:** "Prepare for meeting" in the person Overview (it first
+  flushes the person's pending autosave, so the server-loaded page never
+  shows an older value) and "Prepare" on dashboard reconnect suggestions.
 
 ## After-meeting workflow
 

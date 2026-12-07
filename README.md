@@ -40,6 +40,14 @@ account is a private workspace; the application is not a shared or team CRM.
   reconnect suggestions based on recorded meetings, recommended contacts,
   recent meetings and contact-status counts — all derived from the loaded
   workspace, by the browser's local date.
+- **Meeting preparation** (`/people/<id>/prepare`, "Prepare for meeting"
+  in a person's Overview): a read-only, printable briefing from recorded
+  data — the person's recorded details, meeting summary and full meeting
+  history (past and future-dated records kept apart), open follow-ups linked
+  to the person or from their meetings, recommendations and introductions,
+  related companies, capabilities and people, notes, and follow-ups
+  completed since the last meeting. Printing uses the browser's own print
+  dialog (which can save as PDF) and includes collapsed content.
 - **Follow-ups** at the top of every entry's Overview: grouped into
   overdue, upcoming, no due date and completed (by the browser's local
   date), with create, edit, complete / reopen, move to another entry and
@@ -225,7 +233,11 @@ Under active development; run locally only.
 - Dashboard: implemented and covered by unit and component tests (jsdom);
   a preliminary manual review in a browser was satisfactory, while detailed
   manual acceptance testing is still pending. It is not covered by
-  automated browser tests. Meeting preparation is planned next.
+  automated browser tests.
+- Meeting preparation: implemented and covered by unit and component tests
+  (jsdom); not yet tested in a real browser, and its print output (layout,
+  page breaks, PDF) has not been checked in a print preview. Not covered by
+  automated browser tests.
 - The full browser test suite has not yet been re-run under the current test
   configuration.
 - The application has been used by a single user. Data isolation between

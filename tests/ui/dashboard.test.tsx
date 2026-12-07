@@ -377,6 +377,13 @@ describe("reconnect suggestions", () => {
     await waitFor(() => expect(within(region(/^Reconnect suggestions \(2\)/)).getByText("Noor Halvorsen")).toBeTruthy());
   });
 
+  it("each suggestion links to meeting preparation (Recent meetings has no such shortcut)", () => {
+    setup();
+    expect(screen.getByRole("link", { name: "Prepare for meeting with Noor Halvorsen" }).getAttribute("href")).toBe(`/people/${noor.id}/prepare`);
+    expect(screen.getByRole("link", { name: "Prepare for meeting with Teo Brandt" }).getAttribute("href")).toBe(`/people/${teo.id}/prepare`);
+    expect(within(region(/^Recent meetings/)).queryByRole("link", { name: /Prepare/ })).toBeNull();
+  });
+
   it("cancelling the dialog changes nothing", async () => {
     setup();
     await user.click(screen.getByRole("button", { name: "Add follow-up for Teo Brandt" }));

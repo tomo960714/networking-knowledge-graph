@@ -2,7 +2,8 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ChevronsUpDown, CornerDownRight, ExternalLink, Plus, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, Check, ChevronsUpDown, ClipboardList, CornerDownRight, ExternalLink, Loader2, Plus, Users } from "lucide-react";
 import { AutosaveCheckbox, AutosaveInput, AutosaveSelect, AutosaveTextarea, type FieldController } from "@/components/autosave/fields";
 import { TagInput } from "@/components/tags/tag-input";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useEntryNavigation } from "@/components/workspace/entry-navigation";
 import { useWorkspace } from "@/components/workspace/workspace-provider";
 import { networkingSummary, meetingLabel, type Referral } from "@/lib/meetings/meetings";
+import { prepareHref } from "@/lib/meeting-prep/href";
 import { describeRelationship } from "@/lib/relationships/describe";
 import { INTEREST_LEVELS, type ContactStatus, type InterestLevel } from "@/lib/db/constants";
 import type { CompanyRow, PersonRow, TaskRow } from "@/lib/db/database.types";
 import { ancestorPath, buildTaskTree, validParentOptions, visibleRows } from "@/lib/tasks/tree";
+import { isOpenableUrl } from "@/lib/urls";
 import { cn } from "@/lib/utils";
 import { useDuplicateWarnings } from "./duplicates";
 
@@ -154,6 +157,7 @@ export function PersonOverview({ person, controller }: { person: PersonRow; cont
   const linkedin = (snapshot.values.linkedin_url as string | null) ?? null;
   return (
     <div className="grid gap-4">
+      <PrepareForMeetingLink personId={person.id} controller={controller} />
       <NetworkingSummaryCard personId={person.id} />
       <AutosaveInput controller={controller} field="name" label="Name" />
       <AutosaveInput controller={controller} field="job_title" label="Job title" />
@@ -172,6 +176,41 @@ export function PersonOverview({ person, controller }: { person: PersonRow; cont
       </div>
       <TagInput entity={{ id: person.id, kind: "person" }} />
     </div>
+  );
+}
+
+/**
+ * Opens the read-only meeting preparation page. Unsaved field edits of this
+ * person are saved first (the page is loaded from the server), so it never
+ * shows an older value; if the save fails or a field is invalid, the panel
+ * stays open with the error and its Retry.
+ */
+function PrepareForMeetingLink({ personId, controller }: { personId: string; controller: FieldController }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const href = prepareHref(personId);
+  return (
+    <Button asChild variant="outline" size="sm" className="justify-self-start">
+      <Link
+        href={href}
+        aria-disabled={saving || undefined}
+        onClick={async (event) => {
+          if (!saving && !controller.getSnapshot().hasUnsaved) return; // ordinary navigation
+          event.preventDefault();
+          if (saving) return;
+          setSaving(true);
+          try {
+            await controller.flush();
+          } finally {
+            setSaving(false);
+          }
+          if (!controller.getSnapshot().hasUnsaved) router.push(href);
+        }}
+      >
+        {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ClipboardList className="size-4" aria-hidden />}
+        {saving ? "Saving changes…" : "Prepare for meeting"}
+      </Link>
+    </Button>
   );
 }
 
@@ -261,12 +300,7 @@ function ReferralList({ title, items }: { title: string; items: Referral[] }) {
 function UrlHint({ url, kind, id }: { url: string | null; kind: "company" | "person"; id: string }) {
   const duplicates = useDuplicateWarnings(kind, kind === "company" ? { id, website: url } : { id, linkedin_url: url });
   const urlMatches = duplicates; // only the URL is compared here
-  let valid = false;
-  try {
-    valid = !!url && ["http:", "https:"].includes(new URL(url).protocol);
-  } catch {
-    valid = false;
-  }
+  const valid = isOpenableUrl(url);
   if (!valid && urlMatches.length === 0) return null;
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

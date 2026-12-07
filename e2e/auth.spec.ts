@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { loadE2EEnv } from "./support/env";
 
-const PROTECTED = ["/dashboard", "/tasks", "/companies", "/people", "/network", "/people?selected=x&note=y", "/reauthenticated"];
+const PROTECTED = ["/dashboard", "/tasks", "/companies", "/people", "/network", "/people?selected=x&note=y", "/people/x/prepare", "/reauthenticated"];
 
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });

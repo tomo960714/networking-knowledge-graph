@@ -36,7 +36,7 @@ import {
 import { CONTACT_STATUSES, type ContactStatus } from "@/lib/db/constants";
 import type { FollowUpRow, NoteRow, PersonRow, RelationshipRow, RelationshipTypeRow } from "@/lib/db/database.types";
 import { groupFollowUps } from "@/lib/follow-ups/grouping";
-import { isReferralType } from "@/lib/meetings/meetings";
+import { compareNotesNewestFirst, isReferralType } from "@/lib/meetings/meetings";
 import type { WorkspaceData } from "@/lib/workspace/types";
 
 export const RECENTLY_COMPLETED_DAYS = 14;
@@ -97,8 +97,7 @@ export type DatedDashboard = {
 };
 
 /** Newest first by date, then by creation, then id (deterministic). */
-const newerNote = (a: NoteRow, b: NoteRow) =>
-  b.note_date.localeCompare(a.note_date) || b.created_at.localeCompare(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const newerNote = compareNotesNewestFirst;
 
 const byName = (a: PersonRow, b: PersonRow) =>
   a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);

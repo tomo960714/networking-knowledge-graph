@@ -199,6 +199,9 @@ describe("sign in / sign out", () => {
     await expect(
       signIn({ error: null, email: "" }, form({ email: "e", password: "p", next: "/tasks" })),
     ).rejects.toMatchObject({ to: "/tasks" });
+    await expect(
+      signIn({ error: null, email: "" }, form({ email: "e", password: "p", next: "/people/abc/prepare" })),
+    ).rejects.toMatchObject({ to: "/people/abc/prepare" });
   });
 
   it("the root page sends signed-in users to the dashboard", async () => {
@@ -231,6 +234,8 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBe("http://localhost:3000/login?next=%2Fcompanies%3Fselected%3Dabc");
     const dashboard = await updateSession(request("/dashboard"));
     expect(dashboard.headers.get("location")).toBe("http://localhost:3000/login?next=%2Fdashboard");
+    const prepare = await updateSession(request("/people/abc/prepare"));
+    expect(prepare.headers.get("location")).toBe("http://localhost:3000/login?next=%2Fpeople%2Fabc%2Fprepare");
   });
 
   it("lets signed-in users through and keeps refreshed session cookies", async () => {

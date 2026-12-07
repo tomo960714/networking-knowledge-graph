@@ -23,6 +23,7 @@ describe("auth routing", () => {
     ["/companies", "/companies"],
     ["/network", "/network"],
     ["/dashboard", "/dashboard"],
+    ["/people/00000000-0000-4000-8000-000000000001/prepare", "/people/00000000-0000-4000-8000-000000000001/prepare"],
     ["/reauthenticated", "/reauthenticated"],
     // Invalid or missing ones fall back to the dashboard.
     ["//evil.example/x", "/dashboard"],
@@ -44,13 +45,16 @@ describe("auth routing", () => {
     expect(decideRoute({ pathname: "/dashboard", search: "", authenticated: false })).toEqual({
       type: "redirect", to: "/login?next=%2Fdashboard",
     });
+    expect(decideRoute({ pathname: "/people/abc/prepare", search: "", authenticated: false })).toEqual({
+      type: "redirect", to: "/login?next=%2Fpeople%2Fabc%2Fprepare",
+    });
   });
 
   it("lets signed-out users reach /login and sends signed-in users away from it", () => {
     expect(decideRoute({ pathname: "/login", search: "", authenticated: false })).toEqual({ type: "continue" });
     expect(decideRoute({ pathname: "/login", search: "", authenticated: true })).toEqual({ type: "redirect", to: "/dashboard" });
     // Signed-in users reach every app page directly; nothing is redirected to the dashboard.
-    for (const pathname of ["/dashboard", "/tasks", "/companies", "/people", "/network", "/reauthenticated"]) {
+    for (const pathname of ["/dashboard", "/tasks", "/companies", "/people", "/people/abc/prepare", "/network", "/reauthenticated"]) {
       expect(decideRoute({ pathname, search: "?selected=x", authenticated: true })).toEqual({ type: "continue" });
     }
   });

@@ -27,6 +27,20 @@ re-verified in a browser.
   attempt, locked content while the outcome is uncertain, "check whether it
   was saved", explicit "save as new" after an id conflict); follow-up counts
   in entry and meeting deletion confirmations.
+- **Meeting preparation** (`/people/<id>/prepare`; "Prepare for meeting" at
+  the top of a person's Overview and "Prepare" on dashboard reconnect
+  suggestions): a read-only page built from recorded data only — recorded
+  person fields and tags; a meeting summary (count, last past meeting and
+  days since, future-dated records shown separately and never as held
+  meetings); the most recent meeting in full and all earlier and
+  future-dated meetings as expandable rows; open follow-ups linked to the
+  person or from a meeting with them (each once, linked to where they are
+  managed); recommendations and introductions in both directions;
+  companies, capabilities and other people grouped per entry with the
+  recorded label, direction, confidence and description; notes; follow-ups
+  completed since the last meeting's date. Printing (or saving as PDF)
+  through the browser includes everything, also collapsed content, in
+  black on white. No AI, no generated summaries or talking points.
 - **Dashboard** (`/dashboard`, the default page after signing in and the
   first navigation item): Overdue and Next 7 days (today through today + 6;
   a count of later follow-ups), collapsed No due date and Recently completed
@@ -70,14 +84,14 @@ re-verified in a browser.
 - **Follow-ups (remaining parts).** The database layer, the application
   infrastructure (verified through the real Data API on a dedicated test
   project), the management interface in the entry Overview and the
-  after-meeting workflow and the dashboard are done. Still to come: meeting
-  preparation (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
+  after-meeting workflow, the dashboard and meeting preparation are done.
+  Still to come: the verification step and the alpha deployment (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
 
 ## Planned
 
-- Meeting preparation (next; printable summary from existing data).
-- A verification step: detailed manual acceptance of the dashboard and the
-  remaining deferred checks listed below.
+- A verification step (next): detailed manual acceptance of the dashboard
+  and meeting preparation (including print preview), and the remaining
+  deferred checks listed below.
 - A first, invite-only alpha deployment (not yet configured).
 - Later: an opportunities view (capability → company → contact), an activity
   timeline, further graph enhancements.
@@ -123,6 +137,13 @@ automatic status changes.
 - Follow-up groups depend on the browser's local date, so they appear right
   after the page has loaded (not in the server-rendered page). The same
   applies to the dashboard's date-based sections.
+- Meeting preparation shows the data as loaded with the page (reload after
+  changes elsewhere); it uses recorded meetings only, and a follow-up
+  completed on a meeting's date counts as "since the meeting" because
+  meetings have no time. Company relationships are shown with their
+  recorded labels only (no current / former distinction unless a label says
+  so). Opening it from a person waits for that person's unsaved field edits
+  to be saved; if a save fails or a field is invalid, it stays on the person.
 - Dashboard: it shows the data loaded with the page; changes made in another
   tab or on another device appear after a reload. Reconnect suggestions use
   recorded meetings only (not e-mails, calls or ordinary notes), so they do
@@ -168,6 +189,12 @@ automatic status changes.
   covered by automated browser tests. The browser test definitions were updated for
   the new default page (`/dashboard` protected; signing in without a
   requested page opens it) but have not been run.
+- **Meeting preparation:** covered by unit tests and component tests in a
+  simulated browser (jsdom), including the structure prepared for printing
+  (collapsed and "Show all" content kept in the page and marked for print).
+  Not yet tested in a real browser; print output (layout, page breaks,
+  black-on-white output, PDF) and screen-reader behaviour are unverified.
+  The protected-route browser test definition was extended but not run.
 - **Browser end-to-end suite:** the full authenticated Playwright suite and
   the performance suite have not been re-run under the current, more
   conservative test configuration. Only the offline smoke tests have run

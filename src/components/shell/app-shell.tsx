@@ -23,9 +23,10 @@ export function AppShell({ email, children }: { email: string | null; children: 
   return (
     <AutosaveProvider>
       <TooltipProvider>
-        <div className="flex h-dvh flex-col lg:flex-row">
+        {/* data-app-* hooks: the meeting preparation print stylesheet (globals.css) unclips these. */}
+        <div data-app-frame className="flex h-dvh flex-col lg:flex-row">
           <Sidebar email={email} />
-          <main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
+          <main data-app-main className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</main>
         </div>
         <Toaster position="bottom-right" />
       </TooltipProvider>
@@ -38,6 +39,7 @@ function Sidebar({ email }: { email: string | null }) {
   return (
     <nav
       aria-label="Main"
+      data-app-nav
       className="flex shrink-0 items-center gap-1 border-b bg-sidebar px-2 py-1.5 lg:w-56 lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:px-3 lg:py-4"
     >
       <div className="hidden px-2 pb-4 text-sm font-semibold tracking-tight lg:block">Networking Graph</div>
