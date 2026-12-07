@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Loader2, Minus, Plus, StickyNote, Trash2, Users } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, ListChecks, Loader2, Minus, Plus, StickyNote, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { createNote, deleteNote, updateNote } from "@/app/actions/details";
+import { useAfterMeeting } from "@/components/after-meeting/after-meeting-provider";
 import { toSaveOutcome, useAutosaveRecord, useAutosaveRegistry } from "@/components/autosave/autosave-provider";
 import { AutosaveInput, AutosaveTextarea } from "@/components/autosave/fields";
 import { SaveStatus } from "@/components/autosave/save-status";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useEntryNavigation } from "@/components/workspace/entry-navigation";
 import { useWorkspace } from "@/components/workspace/workspace-provider";
 import type { EntityKind } from "@/lib/db/constants";
+import type { AutosaveSnapshot } from "@/lib/autosave/controller";
 import type { NoteRow } from "@/lib/db/database.types";
 import { noteRemovalCascade } from "@/lib/follow-ups/cascade";
 import { firstLine, formatNoteDate, relationshipsFromMeeting } from "@/lib/meetings/meetings";
@@ -42,6 +44,8 @@ export function NotesTab({
   const { data, dispatch } = useWorkspace();
   const [creating, setCreating] = useState<"note" | "meeting" | null>(null);
   const [created, setCreated] = useState<ReadonlySet<string>>(new Set());
+  // Dismissed "turn next steps into follow-ups?" hints (this tab only; the meeting is not changed).
+  const [dismissedHints, setDismissedHints] = useState<ReadonlySet<string>>(new Set());
   const [filter, setFilter] = useState<Filter>("all");
   const notes = data.notes
     .filter((n) => n.entity_id === entity.id)
@@ -116,6 +120,9 @@ export function NotesTab({
               defaultOpen={note.id === notes[0]?.id || created.has(note.id)}
               reveal={note.id === revealed?.id}
               onRevealed={onRevealed}
+              isNew={created.has(note.id)}
+              hintDismissed={dismissedHints.has(note.id)}
+              onDismissHint={() => setDismissedHints((prev) => new Set(prev).add(note.id))}
             />
           ))}
         </ul>
@@ -125,8 +132,17 @@ export function NotesTab({
 }
 
 function NoteCard({
-  note, defaultOpen, reveal, onRevealed,
-}: { note: NoteRow; defaultOpen: boolean; reveal: boolean; onRevealed?: () => void }) {
+  note, defaultOpen, reveal, onRevealed, isNew = false, hintDismissed = false, onDismissHint,
+}: {
+  note: NoteRow;
+  defaultOpen: boolean;
+  reveal: boolean;
+  onRevealed?: () => void;
+  /** Created in this tab during this visit (offers the after-meeting hint). */
+  isNew?: boolean;
+  hintDismissed?: boolean;
+  onDismissHint?: () => void;
+}) {
   const { data, dispatch } = useWorkspace();
   const registry = useAutosaveRegistry();
   const [confirming, setConfirming] = useState(false);
@@ -223,6 +239,12 @@ function NoteCard({
               <AutosaveTextarea controller={c} field="next_steps" label="Next steps" rows={2} />
               <AutosaveTextarea controller={c} field="body" label="Other notes" rows={2} />
               <MeetingConnections meeting={note} />
+              <AfterMeetingEntry
+                meeting={note}
+                snapshot={snapshot}
+                showHint={isNew && !hintDismissed}
+                onDismissHint={onDismissHint}
+              />
             </>
           ) : (
             <AutosaveTextarea controller={c} field="body" label="Note" rows={4} />
@@ -280,6 +302,63 @@ function MeetingConnections({ meeting }: { meeting: NoteRow }) {
           <Plus className="size-4" aria-hidden /> Add connection from this meeting
         </Button>
       )}
+    </section>
+  );
+}
+
+/**
+ * Opens the optional "After this meeting" workflow — only for a meeting whose
+ * fields are all saved (no pending, unsaved or failed autosave), so it always
+ * starts from the stored next steps, never from an unsaved draft. A newly
+ * created meeting with saved next steps also gets a dismissible hint; the
+ * workflow never opens by itself, and dismissing changes nothing.
+ */
+function AfterMeetingEntry({
+  meeting, snapshot, showHint, onDismissHint,
+}: { meeting: NoteRow; snapshot: AutosaveSnapshot; showHint: boolean; onDismissHint?: () => void }) {
+  const afterMeeting = useAfterMeeting();
+  const explanationId = `after-meeting-blocked-${meeting.id}`;
+  if (!afterMeeting) return null;
+  const blocked =
+    snapshot.status === "failed"
+      ? "Some changes to this meeting were not saved. Retry saving them first; the workflow uses the saved meeting."
+      : snapshot.status === "saving" || snapshot.status === "pending" || snapshot.hasUnsaved
+        ? "Saving the meeting… The workflow can be opened once it is saved."
+        : null;
+  const savedSteps = meeting.next_steps?.trim();
+  const open = () => {
+    if (!blocked) afterMeeting.open(meeting);
+  };
+  return (
+    <section aria-label="After this meeting" className="grid gap-2 border-t pt-3">
+      {showHint && savedSteps && !blocked && (
+        <div role="status" className="flex items-start gap-2 rounded-md border border-dashed bg-background p-2.5 text-xs">
+          <ListChecks className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />
+          <p className="flex-1">
+            Next steps saved. Want to turn them into follow-ups, update the contact status or record recommendations?
+          </p>
+          <Button size="xs" variant="outline" onClick={open}>Open</Button>
+          <Button size="icon-xs" variant="ghost" aria-label="Dismiss this suggestion" onClick={onDismissHint}>
+            <X className="size-3.5" aria-hidden />
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={open}
+          disabled={blocked !== null}
+          aria-describedby={blocked ? explanationId : undefined}
+        >
+          <ListChecks className="size-4" aria-hidden /> After this meeting…
+        </Button>
+        {blocked ? (
+          <span id={explanationId} className="text-xs text-muted-foreground">{blocked}</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">Optional: follow-ups, status, recommendations.</span>
+        )}
+      </div>
     </section>
   );
 }

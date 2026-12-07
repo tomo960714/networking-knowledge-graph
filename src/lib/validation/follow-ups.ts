@@ -137,3 +137,34 @@ export function validateFollowUpId(input: unknown): ValidationResult<string> {
   const id = uuid(input);
   return id.ok ? { ok: true, value: id.value } : { ok: false, errors: { id: id.error } };
 }
+
+/**
+ * 1–50 follow-up ids for one authoritative batch read (reconciling a batch
+ * creation). Ids are compared case-insensitively and returned lower-case;
+ * a repeated id is rejected, because the caller must know exactly which
+ * records it asked for.
+ */
+export function validateFollowUpIds(input: unknown): ValidationResult<string[]> {
+  if (!Array.isArray(input)) return { ok: false, errors: { ids: "Expected a list of follow-up ids" } };
+  if (input.length < 1 || input.length > LIMITS.followUpBatch) {
+    return { ok: false, errors: { ids: `Look up between 1 and ${LIMITS.followUpBatch} follow-ups at a time` } };
+  }
+  const errors: FieldErrors = {};
+  const ids: string[] = [];
+  const seen = new Map<string, number>();
+  input.forEach((raw, index) => {
+    const id = uuid(raw);
+    if (!id.ok) {
+      errors[`${index}`] = id.error;
+      return;
+    }
+    const first = seen.get(id.value);
+    if (first !== undefined) {
+      errors[`${index}`] = `The same id is used by item ${first + 1}`;
+      return;
+    }
+    seen.set(id.value, index);
+    ids.push(id.value);
+  });
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value: ids };
+}

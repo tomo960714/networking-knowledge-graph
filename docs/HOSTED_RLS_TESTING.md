@@ -152,6 +152,19 @@ project-targeting guard was also seen to refuse a run whose
    application classification of id conflicts, foreign entries and
    meetings, check constraints, impossible dates, oversized batches and
    missing rows. Timing-dependent outcomes are logged as `OBSERVED …` lines.
+5. **Batch read** (`findFollowUpsByIds`, used by the after-meeting workflow
+   to reconcile an uncertain batch creation; added later, see below):
+   several ids returned in request order with their stored content; missing
+   ids absent, and only-missing ids give a successful empty list; mixed
+   accessible and inaccessible ids return only the caller's rows (for both
+   accounts); OTHER asking for OWNER's ids gets an empty list, also through
+   the raw Data API; anonymous and forged-token reads are refused rather
+   than answered with an empty list; invalid input (empty, over 50, repeated
+   ids) is refused before any request.
+
+Sections 1–4 passed on the dedicated test project. Section 5 is prepared
+but **has not been run yet**; it uses the same command, accounts, guards and
+cleanup, and its rows are tracked and deleted like all others.
 
 ### Prerequisites
 

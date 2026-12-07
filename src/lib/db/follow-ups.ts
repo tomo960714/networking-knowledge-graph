@@ -48,6 +48,7 @@ import {
   validateFollowUpBatch,
   validateFollowUpCreate,
   validateFollowUpId,
+  validateFollowUpIds,
   validateFollowUpLink,
   validateFollowUpUpdate,
   type FollowUpCreateInput,
@@ -117,6 +118,44 @@ export async function findFollowUp(db: DbClient, id: unknown): Promise<FollowUpR
     throw new DataError("unavailable", "The server's answer was unreadable. Try again.");
   }
   return row;
+}
+
+export const UNREADABLE_BATCH_READ_MESSAGE =
+  "The server's answer to the check was unreadable, so it is still not known which follow-ups exist. Try again.";
+
+/**
+ * Checks the answer of a batch read against the requested ids and returns
+ * the found rows in request order. Anything unexpected — not a list, a row
+ * without an id, an id that was not requested, the same id twice — makes the
+ * whole answer unusable ("unavailable"), never a partial or empty result.
+ */
+export function matchFoundRows(ids: readonly string[], data: unknown): FollowUpRow[] {
+  const unreadable = () => new DataError("unavailable", UNREADABLE_BATCH_READ_MESSAGE);
+  if (!Array.isArray(data)) throw unreadable();
+  const wanted = new Set(ids);
+  const byId = new Map<string, FollowUpRow>();
+  for (const row of data as unknown[]) {
+    const id = typeof row === "object" && row !== null ? (row as { id?: unknown }).id : undefined;
+    if (typeof id !== "string") throw unreadable();
+    const key = id.toLowerCase();
+    if (!wanted.has(key) || byId.has(key)) throw unreadable();
+    byId.set(key, row as FollowUpRow);
+  }
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * The signed-in user's follow-ups among 1–50 ids, in request order (one
+ * query, `id in (…)`; RLS hides other users' rows, which are simply absent).
+ * Used to reconcile a batch creation whose outcome is uncertain. An empty
+ * list is a successful answer ("none of these exist for you"); a failed or
+ * unreadable read throws instead, so it can never be mistaken for one.
+ */
+export async function findFollowUpsByIds(db: DbClient, input: unknown): Promise<FollowUpRow[]> {
+  const ids = validated(validateFollowUpIds(input));
+  const result = await db.from("follow_ups").select("*").in("id", ids);
+  if (result.error) throw fromPostgrestError(result.error, result.status);
+  return matchFoundRows(ids, result.data);
 }
 
 // -----------------------------------------------------------------------------

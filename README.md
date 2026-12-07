@@ -39,6 +39,12 @@ account is a private workspace; the application is not a shared or team CRM.
   date), with create, edit, complete / reopen, move to another entry and
   delete; links to the meeting a follow-up came from; similar-title
   warnings; retry-safe creation.
+- **After this meeting:** an optional workflow on each saved meeting that
+  suggests follow-ups from its free-text next steps (editable drafts,
+  deterministic parsing, no AI), creates the selected ones in one retry-safe
+  batch, offers thank-you follow-ups for the people who recommended or
+  introduced the person, marks the person as Met and records recommended
+  people — each only when you confirm it.
 - **Tags** for companies and people; contact-status filtering and grouping
   for people.
 - **Interactive graph:** full and focused views (depth 1–3), search,
@@ -204,8 +210,13 @@ Under active development; run locally only.
   management interface in the entry Overview are implemented. The interface
   is covered by component tests in a simulated browser (jsdom) and its main
   workflows passed manual acceptance testing in a browser; it is not covered
-  by automated browser tests. The after-meeting workflow (next), dashboard
-  and meeting preparation are planned.
+  by automated browser tests.
+- After-meeting workflow: implemented, covered by unit and component tests
+  (jsdom), and its main workflows passed manual acceptance testing in a
+  browser; it is not covered by automated browser tests. The batch read it
+  uses to reconcile uncertain creations has a prepared but not yet executed
+  hosted verification. The dashboard (next) and meeting preparation are
+  planned.
 - The full browser test suite has not yet been re-run under the current test
   configuration.
 - The application has been used by a single user. Data isolation between

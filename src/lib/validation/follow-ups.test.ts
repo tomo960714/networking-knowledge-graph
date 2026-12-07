@@ -4,6 +4,7 @@ import {
   validateFollowUpBatch,
   validateFollowUpCreate,
   validateFollowUpId,
+  validateFollowUpIds,
   validateFollowUpLink,
   validateFollowUpUpdate,
 } from "./follow-ups";
@@ -213,5 +214,27 @@ describe("validateFollowUpLink and validateFollowUpId", () => {
     for (const bad of ["", "abc", null, undefined, 5, { id: id(5) }]) {
       expect(validateFollowUpId(bad)).toEqual({ ok: false, errors: { id: "Invalid id" } });
     }
+  });
+});
+
+describe("validateFollowUpIds (batch read)", () => {
+  it("accepts 1–50 ids and returns them lower-case in order", () => {
+    const upper = id(7).toUpperCase();
+    expect(validateFollowUpIds([id(1), upper])).toEqual({ ok: true, value: [id(1), id(7)] });
+    const fifty = Array.from({ length: 50 }, (_, i) => id(i + 1));
+    expect(validateFollowUpIds(fifty)).toEqual({ ok: true, value: fifty });
+  });
+
+  it("rejects an empty list, more than 50 ids and non-lists", () => {
+    expect(errorsOf(validateFollowUpIds([]))).toHaveProperty("ids");
+    expect(errorsOf(validateFollowUpIds(Array.from({ length: 51 }, (_, i) => id(i + 1))))).toHaveProperty("ids");
+    for (const bad of [null, undefined, id(1), { 0: id(1) }]) expect(errorsOf(validateFollowUpIds(bad))).toHaveProperty("ids");
+  });
+
+  it("rejects invalid and repeated ids (case-insensitive), keyed by position", () => {
+    expect(errorsOf(validateFollowUpIds([id(1), "nope", id(1).toUpperCase()]))).toEqual({
+      1: "Invalid id",
+      2: "The same id is used by item 1",
+    });
   });
 });

@@ -12,6 +12,11 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/actions/details", () => ({ createNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn(), createRelationship: vi.fn() }));
 vi.mock("@/app/actions/entries", () => ({ createEntry: vi.fn() }));
+// The meeting card now offers the after-meeting workflow, which imports these server-only actions (unused here).
+vi.mock("@/app/actions/follow-ups", () => ({
+  createFollowUp: vi.fn(), createFollowUps: vi.fn(), findFollowUp: vi.fn(), findFollowUps: vi.fn(), updateFollowUp: vi.fn(),
+  relinkFollowUp: vi.fn(), completeFollowUp: vi.fn(), reopenFollowUp: vi.fn(), deleteFollowUp: vi.fn(),
+}));
 
 const { NotesTab } = await import("@/components/notes/notes-tab");
 const { CreateEntryDialog } = await import("@/components/entries/create-entry-dialog");

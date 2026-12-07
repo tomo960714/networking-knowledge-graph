@@ -235,6 +235,22 @@ generated only through an explicit "Save as new" after a checked id
 conflict. Similar open follow-ups of the same entry (normalized title) are
 reported as an advisory warning; deliberate duplicates stay possible.
 
+The after-meeting workflow creates up to 50 follow-ups per confirmed batch
+under the same contract (`src/lib/follow-ups/batch-attempt.ts`): ids are
+generated once, when a valid batch is first submitted, and stay with their
+drafts; an uncertain batch is frozen and retried unchanged; a batch read
+(`findFollowUpsByIds`, one `id in (…)` query under RLS) reports which items
+exist now — as submitted, with other content (never overwritten), or
+missing. That is the current state, not a partial commit (a call is
+atomic): records may have been edited or deleted since. Missing items can
+be sent again with their original ids and content only as a new, explicitly
+confirmed request (which may recreate a follow-up deleted meanwhile); new
+ids are offered only after an id conflict and a completed read. A record
+whose meeting link was cleared because the meeting was deleted still counts
+as created. No table, constraint or flag tracks which suggestions were
+processed: warnings compare titles of follow-ups from the same meeting and
+of open follow-ups on the linked entry.
+
 Limitations: the guarantees hold per call. A workflow spread over several
 requests (e.g. creating follow-ups, then changing a contact status) is not
 one transaction; each step is separately safe to retry. An id conflict with

@@ -73,6 +73,12 @@ Client state: WorkspaceProvider (reducer) + autosave registry ┘
   existing rows instead of creating copies; the caller's obligations are
   documented in `src/lib/db/follow-ups.ts` and
   [DATA_MODEL.md](DATA_MODEL.md#retry-safe-creation-create_follow_upsp_items-jsonb).
+- **Reconciliation reads:** an uncertain creation (no usable answer) is
+  resolved only by an authenticated read of its ids — `findFollowUp(id)` for
+  one follow-up, `findFollowUpsByIds(ids)` (1–50 ids, one `id in (…)`
+  query, RLS-scoped) for a batch. A failed or unreadable read is an error,
+  never an empty result; workspace data and `router.refresh()` never resolve
+  an uncertain creation.
 - **Deletes verify their effect:** `deleted()` requires that a row was
   actually removed. A delete that matches nothing (already deleted elsewhere,
   or hidden by RLS) reports a "reload the page" message instead of a false
@@ -125,6 +131,29 @@ graph would treat entries as unplaced and overwrite their saved positions.
   the History API without a reload.
 - Lists, search and filtering run in the browser over the loaded data.
 
+## After-meeting workflow
+
+- **Entry and hosting:** opened from a saved meeting card (never while the
+  meeting's autosave is pending, unsaved or failed, so it always starts
+  from the stored next steps). `AfterMeetingProvider`
+  (`src/components/after-meeting/`) hosts the modal in the person's details
+  panel, above the tabs, so collapsing a card, switching tabs or a workspace
+  refresh keeps its drafts and attempts.
+- **Pure model** (`src/lib/follow-ups/`): `parse-next-steps.ts`
+  (deterministic suggestions; the meeting text is never changed),
+  `after-meeting.ts` (draft rows, default selection, the 50-item limit,
+  duplicate categories and acknowledgement keys, batch building, referrers)
+  and `batch-attempt.ts` (the batch retry state machine: frozen payloads,
+  sticky uncertainty, reconciliation into matching / differing / missing,
+  explicit re-sending of missing items with their original ids, replacement
+  drafts only after an id conflict and a completed read).
+- **Independent actions:** follow-up creation (one `create_follow_ups()`
+  call per confirmed batch), "Mark as Met" (the person's existing autosave
+  controller — no second status-saving path) and recording a recommendation
+  (`AddConnection` with `preset="recommendation"`: people only, type,
+  direction and meeting fixed). They are confirmed and reported separately
+  and are not one transaction.
+
 ## Graph modeling and rendering
 
 - **Pure model** in `src/lib/graph/`: building the graph from workspace data,
@@ -161,8 +190,8 @@ graph would treat entries as unplaced and overwrite their saved positions.
 - **Expired sessions:** a failed save offers "Sign in again (new tab)" →
   `/reauthenticated`. Drafts stay in the original tab, which retries
   automatically when it regains focus.
-- **Unfinished forms** (create dialogs, connection forms) ask before
-  discarding typed input.
+- **Unfinished forms** (create dialogs, connection forms, the after-meeting
+  workflow) ask before discarding typed input.
 
 ## Trade-offs
 

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Trash2, X } from "lucide-react";
+import { AfterMeetingProvider } from "@/components/after-meeting/after-meeting-provider";
 import { ConnectionsTab } from "@/components/connections/connections-tab";
 import { FollowUpsSection } from "@/components/follow-ups/follow-ups-section";
 import { KIND_ICON } from "@/components/connections/entry-picker";
@@ -57,7 +58,7 @@ export function DetailsPanel({
     if (revealNoteId) setTab("notes");
   }
 
-  return (
+  const panel = (
     <section aria-label={`${KIND_LABEL[kind].one} details`} className="flex h-full min-h-0 flex-col">
       <header className="border-b px-4 py-3">
         <div className="flex items-start gap-2">
@@ -122,4 +123,6 @@ export function DetailsPanel({
       )}
     </section>
   );
+  // A person's after-meeting workflow lives above the tabs (survives collapsing, tab switches and refreshes).
+  return kind === "person" ? <AfterMeetingProvider person={{ id: row.id, kind, name }}>{panel}</AfterMeetingProvider> : panel;
 }

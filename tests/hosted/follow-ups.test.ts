@@ -22,6 +22,10 @@
  * Output: test names, counts, error codes and observations only — never
  * credentials, tokens or keys.
  *
+ * Section 5 (added in Phase 6.5) covers the batch read used to reconcile an
+ * uncertain batch creation: several ids, missing ids, mixed accessible and
+ * inaccessible ids, cross-user isolation and the authentication requirement.
+ *
  * Run with: CONFIRM_TEST_PROJECT=<ref> npm run verify:hosted:follow-ups
  * (see docs/HOSTED_RLS_TESTING.md, "Follow-ups").
  */
@@ -34,8 +38,8 @@ import type { Database, FollowUpRow } from "@/lib/db/database.types";
 import { createCompany, createPerson, createTask } from "@/lib/db/entries";
 import { DataError, fromPostgrestError, type DataErrorKind } from "@/lib/db/errors";
 import {
-  completeFollowUp, createFollowUp, createFollowUps, deleteFollowUp, listFollowUps, listFollowUpsForEntity,
-  listFollowUpsForMeeting, matchCreatedRows, relinkFollowUp, reopenFollowUp, updateFollowUp,
+  completeFollowUp, createFollowUp, createFollowUps, deleteFollowUp, findFollowUpsByIds, listFollowUps,
+  listFollowUpsForEntity, listFollowUpsForMeeting, matchCreatedRows, relinkFollowUp, reopenFollowUp, updateFollowUp,
 } from "@/lib/db/follow-ups";
 import { createNote } from "@/lib/db/notes";
 import { FOLLOW_UP_VERIFY_ACCOUNTS as EXPECTED, loadFollowUpVerifyEnv } from "./follow-ups-env";
@@ -510,6 +514,65 @@ describe("4. Data API contract", () => {
     expectRaw(tooMany, ["22023"], "invalid", "51 items");
     const missing = await owner.from("follow_ups").update({ title: `${RUN} x` }).eq("id", randomUUID()).select().single();
     expectRaw(missing, ["PGRST116"], "not_found", "update of a missing row");
+  });
+});
+
+// -----------------------------------------------------------------------------
+// 5. Batch read for reconciliation (findFollowUpsByIds; Phase 6.5)
+// -----------------------------------------------------------------------------
+
+describe("5. batch read (findFollowUpsByIds)", () => {
+  const own: FollowUpRow[] = [];
+
+  it("returns several requested follow-ups in request order, with their full stored content", async () => {
+    const items = [
+      item("owner", { id: a.person, kind: "person" }, "Batch read 1", { meeting_note_id: a.meeting, meeting_person_id: a.person }),
+      item("owner", { id: a.company, kind: "company" }, "Batch read 2", { meeting_note_id: a.meeting, meeting_person_id: a.person, due_date: "2027-04-01" }),
+      item("owner", { id: a.task, kind: "task" }, "Batch read 3", { description: "Synthetic description" }),
+    ];
+    own.push(...(await createFollowUps(owner, items)));
+    const requested = [items[2].id, items[0].id, items[1].id];
+    const found = await findFollowUpsByIds(owner, requested);
+    expect(found.map((r) => r.id)).toEqual(requested);
+    expect(found).toEqual([own[2], own[0], own[1]]);
+    console.log(`OBSERVED batch read of ${requested.length} ids: ${found.length} rows`);
+  });
+
+  it("missing ids are simply absent; only missing ids give a successful empty list", async () => {
+    const missing = [newId("owner"), newId("owner")]; // generated, never created
+    const found = await findFollowUpsByIds(owner, [own[0].id, missing[0], own[1].id, missing[1]]);
+    expect(found.map((r) => r.id)).toEqual([own[0].id, own[1].id]);
+    expect(await findFollowUpsByIds(owner, missing)).toEqual([]);
+  });
+
+  it("mixed accessible and inaccessible ids: each user gets only their own rows", async () => {
+    const mixed = [own[0].id, b.followUp, own[1].id];
+    expect((await findFollowUpsByIds(owner, mixed)).map((r) => r.id)).toEqual([own[0].id, own[1].id]);
+    expect((await findFollowUpsByIds(other, mixed)).map((r) => r.id)).toEqual([b.followUp]);
+  });
+
+  it("cross-user isolation: OTHER asking for OWNER's ids gets an empty list, also through the raw Data API", async () => {
+    const ids = own.map((r) => r.id);
+    expect(await findFollowUpsByIds(other, ids)).toEqual([]);
+    const raw = await other.from("follow_ups").select("*").in("id", ids);
+    expect(raw.error).toBeNull();
+    expect(raw.data).toEqual([]);
+    // The rows are untouched for their owner.
+    expect((await findFollowUpsByIds(owner, ids)).map((r) => r.title)).toEqual(own.map((r) => r.title));
+  });
+
+  it("requires authentication: anonymous and forged-token reads are refused, not answered with an empty list", async () => {
+    await expectKind(findFollowUpsByIds(anon, [own[0].id]), "unauthorized");
+    const forged = newClient({ Authorization: "Bearer not-a-valid-token" });
+    const kind = await outcome(findFollowUpsByIds(forged, [own[0].id]));
+    console.log(`OBSERVED forged-token batch read: app kind ${kind}`);
+    expect(["unauthorized", "unknown"]).toContain(kind);
+  });
+
+  it("refuses invalid input before any request (empty, over 50, repeated ids)", async () => {
+    await expectKind(findFollowUpsByIds(owner, []), "validation");
+    await expectKind(findFollowUpsByIds(owner, Array.from({ length: 51 }, () => randomUUID())), "validation");
+    await expectKind(findFollowUpsByIds(owner, [own[0].id, own[0].id.toUpperCase()]), "validation");
   });
 });
 

@@ -50,7 +50,7 @@ const LOST = { data: null, error: NETWORK, status: 0 };
 function chain(result: { data: unknown; error: unknown; status?: number }) {
   const calls: Record<string, unknown[]> = {};
   const q: Record<string, unknown> = {};
-  for (const m of ["update", "delete", "eq", "select"]) {
+  for (const m of ["update", "delete", "eq", "in", "select"]) {
     q[m] = (...args: unknown[]) => { calls[m] = args; return q; };
   }
   q.single = async () => { calls.single = []; return result; };
@@ -82,6 +82,7 @@ describe("authentication", () => {
       a.reopenFollowUp(FU1),
       a.deleteFollowUp(FU1),
       a.findFollowUp(FU1),
+      a.findFollowUps([FU1, FU2]),
     ]);
     for (const result of results) {
       expect(result).toEqual({ ok: false, kind: "unauthorized", message: SESSION_EXPIRED_MESSAGE });
@@ -451,6 +452,62 @@ describe("findFollowUp (reconciling an uncertain creation)", () => {
     signedIn();
     const a = await actions();
     expect(await a.findFollowUp("not-a-uuid")).toMatchObject({ ok: false, kind: "validation" });
+    expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe("findFollowUps (reconciling an uncertain batch creation)", () => {
+  it("reads all requested ids in ONE query with an id filter and returns the found rows in request order", async () => {
+    signedIn();
+    const a = await actions();
+    const found = chain({ data: [row({ id: FU2 }), row({ id: FU1 })], error: null, status: 200 });
+    from.mockReturnValueOnce(found.q);
+    const result = await a.findFollowUps([FU1, FU2.toUpperCase()]);
+    expect(result).toEqual({ ok: true, data: [row({ id: FU1 }), row({ id: FU2 })] });
+    expect(from).toHaveBeenCalledTimes(1);
+    expect(from).toHaveBeenCalledWith("follow_ups");
+    expect(found.calls.select).toEqual(["*"]);
+    expect(found.calls.in).toEqual(["id", [FU1, FU2]]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("missing (or other users') ids are simply absent; an empty answer is a successful empty result", async () => {
+    signedIn();
+    const a = await actions();
+    from.mockReturnValueOnce(chain({ data: [row({ id: FU2 })], error: null, status: 200 }).q);
+    expect(await a.findFollowUps([FU1, FU2])).toEqual({ ok: true, data: [row({ id: FU2 })] });
+    from.mockReturnValueOnce(chain({ data: [], error: null, status: 200 }).q);
+    expect(await a.findFollowUps([FU1, FU2])).toEqual({ ok: true, data: [] });
+  });
+
+  it("a failed or unreadable read is an error, never an empty result", async () => {
+    signedIn();
+    const a = await actions();
+    const answers = [
+      { data: null, error: { message: "", code: "", details: "", hint: "" }, status: 0 }, // lost
+      { data: null, error: null, status: 200 }, // no payload
+      { data: { id: FU1 }, error: null, status: 200 }, // not a list
+      { data: [row(), row()], error: null, status: 200 }, // duplicate
+      { data: [row({ id: NIKO })], error: null, status: 200 }, // not requested
+      { data: [{ title: "no id" }], error: null, status: 200 }, // malformed
+      { data: [null], error: null, status: 200 },
+    ];
+    for (const answer of answers) {
+      from.mockReturnValueOnce(chain(answer).q);
+      expect(await a.findFollowUps([FU1, FU2])).toMatchObject({ ok: false, kind: "unavailable" });
+    }
+    from.mockReturnValueOnce(chain({ data: null, error: pgError("PGRST303", "JWT expired"), status: 401 }).q);
+    expect(await a.findFollowUps([FU1])).toMatchObject({ ok: false, kind: "unauthorized" });
+    from.mockReturnValueOnce(chain({ data: null, error: pgError("42501", "permission denied"), status: 401 }).q);
+    expect(await a.findFollowUps([FU1])).toMatchObject({ ok: false, kind: "unauthorized" });
+  });
+
+  it("validates the ids before any query: 1–50, valid, no repeats", async () => {
+    signedIn();
+    const a = await actions();
+    for (const bad of [[], [FU1, FU1.toUpperCase()], ["not-a-uuid"], Array.from({ length: 51 }, (_, i) => uuid(i + 1)), FU1, null]) {
+      expect(await a.findFollowUps(bad)).toMatchObject({ ok: false, kind: "validation" });
+    }
     expect(from).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,18 @@ re-verified in a browser.
   attempt, locked content while the outcome is uncertain, "check whether it
   was saved", explicit "save as new" after an id conflict); follow-up counts
   in entry and meeting deletion confirmations.
+- **After this meeting** (optional workflow on a saved meeting): follow-up
+  suggestions parsed from the meeting's next steps (deterministic; list
+  markers, checkboxes, continuation lines; long titles shortened with the
+  full text kept; no AI), editable and linkable to any task, company or
+  person; up to 50 created in one retry-safe batch with uncertain-outcome
+  recovery (retry unchanged, authoritative check of what exists, explicit
+  creation of missing items); warnings for matching follow-ups from the same
+  meeting, on the linked entry and within the batch; thank-you follow-ups
+  for the people who recommended or introduced the person; "Mark as Met"
+  through the normal status autosave; recording recommended people from the
+  meeting (with duplicate warnings and partial-failure recovery). Each
+  action is confirmed separately; nothing happens automatically.
 - **Tags** for companies and people.
 - **Interactive network graph:** full and focused views (depth 1–3),
   search, strict/contextual filters, collapsible task hierarchies, grouped
@@ -45,17 +57,16 @@ re-verified in a browser.
 
 - **Follow-ups (remaining parts).** The database layer, the application
   infrastructure (verified through the real Data API on a dedicated test
-  project) and the management interface in the entry Overview are done.
-  Still to come: follow-ups suggested after a meeting, the dashboard and
-  meeting preparation (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
+  project), the management interface in the entry Overview and the
+  after-meeting workflow are done. Still to come: the dashboard and meeting
+  preparation (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
 
 ## Planned
 
-- An after-meeting workflow: record follow-ups (and status changes) right
-  after a meeting.
-- A dashboard as the default page: overdue and upcoming follow-ups, recent
+- A dashboard as the default page (next): overdue and upcoming follow-ups, recent
   meetings, and reconnect suggestions (based on recorded meetings).
 - Meeting preparation (printable summary from existing data).
+- A first alpha deployment (not yet configured).
 - Later: an opportunities view (capability → company → contact), an activity
   timeline, further graph enhancements.
 
@@ -85,6 +96,18 @@ automatic status changes.
   browser's Back / Forward buttons still close them without asking — also a
   creation whose outcome is uncertain (if it was saved, it appears after the
   next reload).
+- After-meeting workflow: it lives in the person's details panel, so the
+  browser's Back / Forward buttons, or the person being deleted elsewhere,
+  close it without asking (drafts and the tracking of an uncertain batch are
+  then lost; follow-ups that were created appear after a reload). Drafts are
+  not stored between visits. Next-steps parsing is line-based and does not
+  interpret meaning. Recommendations and new people have no
+  client-generated id, so an uncertain outcome cannot be verified: after a
+  reload, a matching recommendation from the meeting that was not known
+  before is reported as "found", which does not prove that the uncertain
+  attempt created it (another tab or device may have). Neither is sent
+  again without an explicit "… anyway" choice that warns about duplicates. Records found with other content are
+  shown but must be edited from their entry after closing the workflow.
 - Follow-up groups depend on the browser's local date, so they appear right
   after the page has loaded (not in the server-rendered page).
 - A database outage during autosave shows "Save failed" with Retry (not
@@ -102,6 +125,19 @@ automatic status changes.
   manually verified: screen-reader announcements and detailed keyboard /
   focus behaviour, uncertain-outcome recovery after a lost response, and
   regrouping at local midnight (these are covered by component tests only).
+- **After-meeting workflow:** covered by unit tests and component tests in a
+  simulated browser (jsdom), and its main workflows (next-step suggestions,
+  manual and successive batch creation, duplicate warnings, meeting
+  references, Mark as Met, recommended people, referrer thank-yous, discard
+  confirmation, usability) passed manual acceptance testing in a browser.
+  Not covered by automated browser tests, and not manually verified:
+  advanced failure recovery (uncertain outcomes, reconciliation, id
+  conflicts, missing-item re-creation, uncertain recommendations),
+  concurrency (other tabs or devices), screen-reader announcements and
+  detailed keyboard / focus behaviour (covered by component tests only).
+  The batch read it uses for reconciliation has a prepared hosted verification
+  (`npm run verify:hosted:follow-ups`, section 5) that has not been run yet;
+  the rest of the follow-up hosted verification passed earlier.
 - **Browser end-to-end suite:** the full authenticated Playwright suite and
   the performance suite have not been re-run under the current, more
   conservative test configuration. Only the offline smoke tests have run

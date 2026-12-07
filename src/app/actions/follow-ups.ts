@@ -35,6 +35,16 @@ export async function findFollowUp(id: unknown): Promise<ActionResult<FollowUpRo
   return runAction((db) => followUps.findFollowUp(db, id));
 }
 
+/**
+ * Reads the user's follow-ups among 1–50 ids (absent ids are simply not
+ * returned). Lets the after-meeting workflow check which items of an
+ * uncertain batch creation exist. A failed read is an error, never an
+ * empty list.
+ */
+export async function findFollowUps(ids: unknown): Promise<ActionResult<FollowUpRow[]>> {
+  return runAction((db) => followUps.findFollowUpsByIds(db, ids));
+}
+
 /** Edits title, description and/or due date. */
 export async function updateFollowUp(id: unknown, patch: unknown): Promise<ActionResult<FollowUpRow>> {
   return runAction((db) => followUps.updateFollowUp(db, id, patch));
