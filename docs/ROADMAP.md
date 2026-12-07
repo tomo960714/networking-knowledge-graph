@@ -27,6 +27,18 @@ re-verified in a browser.
   attempt, locked content while the outcome is uncertain, "check whether it
   was saved", explicit "save as new" after an id conflict); follow-up counts
   in entry and meeting deletion confirmations.
+- **Dashboard** (`/dashboard`, the default page after signing in and the
+  first navigation item): Overdue and Next 7 days (today through today + 6;
+  a count of later follow-ups), collapsed No due date and Recently completed
+  (today and the previous 13 days) for follow-ups of every entry, with the
+  same server-confirmed complete / reopen, edit, move and delete as the
+  Overview; reconnect suggestions (Connected or Met people without an open
+  follow-up whose last recorded meeting is 90+ days old, or who have none —
+  meeting-based, "Add follow-up…" opens the existing dialog); recommended
+  contacts with who recommended or introduced them; the five most recent
+  meetings; contact-status counts linking to the People filter; summary
+  links to the sections; a welcome card for an empty workspace. Derived in
+  the browser from the already loaded workspace (no extra queries).
 - **After this meeting** (optional workflow on a saved meeting): follow-up
   suggestions parsed from the meeting's next steps (deterministic; list
   markers, checkboxes, continuation lines; long titles shortened with the
@@ -58,15 +70,15 @@ re-verified in a browser.
 - **Follow-ups (remaining parts).** The database layer, the application
   infrastructure (verified through the real Data API on a dedicated test
   project), the management interface in the entry Overview and the
-  after-meeting workflow are done. Still to come: the dashboard and meeting
+  after-meeting workflow and the dashboard are done. Still to come: meeting
   preparation (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
 
 ## Planned
 
-- A dashboard as the default page (next): overdue and upcoming follow-ups, recent
-  meetings, and reconnect suggestions (based on recorded meetings).
-- Meeting preparation (printable summary from existing data).
-- A first alpha deployment (not yet configured).
+- Meeting preparation (next; printable summary from existing data).
+- A verification step: detailed manual acceptance of the dashboard and the
+  remaining deferred checks listed below.
+- A first, invite-only alpha deployment (not yet configured).
 - Later: an opportunities view (capability → company → contact), an activity
   timeline, further graph enhancements.
 
@@ -109,7 +121,15 @@ automatic status changes.
   again without an explicit "… anyway" choice that warns about duplicates. Records found with other content are
   shown but must be edited from their entry after closing the workflow.
 - Follow-up groups depend on the browser's local date, so they appear right
-  after the page has loaded (not in the server-rendered page).
+  after the page has loaded (not in the server-rendered page). The same
+  applies to the dashboard's date-based sections.
+- Dashboard: it shows the data loaded with the page; changes made in another
+  tab or on another device appear after a reload. Reconnect suggestions use
+  recorded meetings only (not e-mails, calls or ordinary notes), so they do
+  not mean a person was not contacted. Follow-ups due after the 7-day window
+  and older completed ones are only counted or omitted there (they stay in
+  their entry's Overview). A meeting dated in the future is not listed under
+  Recent meetings and makes that person ineligible for reconnecting.
 - A database outage during autosave shows "Save failed" with Retry (not
   retried automatically).
 - Sessions depend on an accurate system clock.
@@ -138,6 +158,16 @@ automatic status changes.
   The batch read it uses for reconciliation has a prepared hosted verification
   (`npm run verify:hosted:follow-ups`, section 5) that has not been run yet;
   the rest of the follow-up hosted verification passed earlier.
+- **Dashboard:** covered by unit tests and component tests in a simulated
+  browser (jsdom); a preliminary manual review in a browser was
+  satisfactory, but detailed manual acceptance (routing and deep links,
+  follow-up actions across sections, failure recovery, reconnect and
+  recommendation behaviour, long lists, empty workspace, layout, keyboard,
+  screen-reader announcements and midnight rollover) is still to be done
+  in the planned verification step before the alpha deployment. Not
+  covered by automated browser tests. The browser test definitions were updated for
+  the new default page (`/dashboard` protected; signing in without a
+  requested page opens it) but have not been run.
 - **Browser end-to-end suite:** the full authenticated Playwright suite and
   the performance suite have not been re-run under the current, more
   conservative test configuration. Only the offline smoke tests have run

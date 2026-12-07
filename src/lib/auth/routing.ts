@@ -4,7 +4,8 @@
  */
 
 export const LOGIN_PATH = "/login";
-export const DEFAULT_AFTER_LOGIN = "/tasks";
+/** Where signing in leads when no valid return path was requested: the dashboard. */
+export const DEFAULT_AFTER_LOGIN = "/dashboard";
 
 /** Paths reachable without a session. */
 export function isPublicPath(pathname: string): boolean {

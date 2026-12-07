@@ -34,6 +34,12 @@ account is a private workspace; the application is not a shared or team CRM.
 - **Notes and meetings:** dated notes on any entry; structured meeting notes
   for people; relationships can record the meeting they came from; a
   networking summary per person.
+- **Dashboard** (the default page after signing in): overdue follow-ups,
+  follow-ups due in the next 7 days, follow-ups without a due date and
+  recently completed ones across all entries (managed in place),
+  reconnect suggestions based on recorded meetings, recommended contacts,
+  recent meetings and contact-status counts — all derived from the loaded
+  workspace, by the browser's local date.
 - **Follow-ups** at the top of every entry's Overview: grouped into
   overdue, upcoming, no due date and completed (by the browser's local
   date), with create, edit, complete / reopen, move to another entry and
@@ -215,8 +221,11 @@ Under active development; run locally only.
   (jsdom), and its main workflows passed manual acceptance testing in a
   browser; it is not covered by automated browser tests. The batch read it
   uses to reconcile uncertain creations has a prepared but not yet executed
-  hosted verification. The dashboard (next) and meeting preparation are
-  planned.
+  hosted verification.
+- Dashboard: implemented and covered by unit and component tests (jsdom);
+  a preliminary manual review in a browser was satisfactory, while detailed
+  manual acceptance testing is still pending. It is not covered by
+  automated browser tests. Meeting preparation is planned next.
 - The full browser test suite has not yet been re-run under the current test
   configuration.
 - The application has been used by a single user. Data isolation between

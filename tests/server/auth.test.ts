@@ -186,7 +186,24 @@ describe("sign in / sign out", () => {
     ).rejects.toMatchObject({ to: "/people?selected=1" });
     await expect(
       signIn({ error: null, email: "" }, form({ email: "e", password: "p", next: "https://evil.example" })),
+    ).rejects.toMatchObject({ to: "/dashboard" });
+  });
+
+  it("without a requested page, signing in leads to the dashboard; a valid deep link is kept", async () => {
+    auth.signInWithPassword.mockResolvedValue({ data: { user: {} }, error: null });
+    const { signIn } = await import("@/app/actions/auth");
+    await expect(signIn({ error: null, email: "" }, form({ email: "e", password: "p" }))).rejects.toMatchObject({ to: "/dashboard" });
+    await expect(
+      signIn({ error: null, email: "" }, form({ email: "e", password: "p", next: "/people?selected=x&note=y" })),
+    ).rejects.toMatchObject({ to: "/people?selected=x&note=y" });
+    await expect(
+      signIn({ error: null, email: "" }, form({ email: "e", password: "p", next: "/tasks" })),
     ).rejects.toMatchObject({ to: "/tasks" });
+  });
+
+  it("the root page sends signed-in users to the dashboard", async () => {
+    const { default: Home } = await import("@/app/page");
+    expect(() => Home()).toThrow(expect.objectContaining({ to: "/dashboard" }));
   });
 
   it("sign-out clears the session and goes to /login", async () => {
@@ -212,6 +229,8 @@ describe("proxy", () => {
     const response = await updateSession(request("/companies?selected=abc"));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("http://localhost:3000/login?next=%2Fcompanies%3Fselected%3Dabc");
+    const dashboard = await updateSession(request("/dashboard"));
+    expect(dashboard.headers.get("location")).toBe("http://localhost:3000/login?next=%2Fdashboard");
   });
 
   it("lets signed-in users through and keeps refreshed session cookies", async () => {
@@ -222,6 +241,7 @@ describe("proxy", () => {
     const { updateSession } = await import("@/lib/supabase/proxy");
     const response = await updateSession(request("/tasks"));
     expect(response.headers.get("location")).toBeNull();
+    expect((await updateSession(request("/dashboard"))).headers.get("location")).toBeNull();
     expect(response.cookies.get("sb-auth")?.value).toBe("refreshed");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
@@ -242,6 +262,6 @@ describe("proxy", () => {
     proxyAuth.getClaims.mockResolvedValue({ data: { claims: { sub: "user-1" } }, error: null });
     const { updateSession } = await import("@/lib/supabase/proxy");
     const response = await updateSession(request("/login"));
-    expect(response.headers.get("location")).toBe("http://localhost:3000/tasks");
+    expect(response.headers.get("location")).toBe("http://localhost:3000/dashboard");
   });
 });

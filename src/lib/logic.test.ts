@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideRoute, safeNextPath } from "@/lib/auth/routing";
+import { DEFAULT_AFTER_LOGIN, decideRoute, safeNextPath } from "@/lib/auth/routing";
 import {
   findCompanyDuplicates, findPersonDuplicates, linkedInKey, normalizeCompanyName,
   normalizePersonName, websiteKey,
@@ -11,16 +11,27 @@ import { connectableKinds, describeRelationship, groupByCounterpart, orient, typ
 import type { RelationshipRow, RelationshipTypeRow } from "@/lib/db/database.types";
 
 describe("auth routing", () => {
+  it("the default destination after signing in is the dashboard", () => {
+    expect(DEFAULT_AFTER_LOGIN).toBe("/dashboard");
+  });
+
   it.each([
+    // Valid return paths (deep links) are kept unchanged — never replaced by the dashboard.
     ["/people?selected=1", "/people?selected=1"],
+    ["/people?selected=x&note=y", "/people?selected=x&note=y"],
     ["/tasks", "/tasks"],
-    ["//evil.example/x", "/tasks"],
-    ["/\\evil.example", "/tasks"],
-    ["https://evil.example", "/tasks"],
-    ["javascript:alert(1)", "/tasks"],
-    ["/login", "/tasks"],
-    ["", "/tasks"],
-    [undefined, "/tasks"],
+    ["/companies", "/companies"],
+    ["/network", "/network"],
+    ["/dashboard", "/dashboard"],
+    ["/reauthenticated", "/reauthenticated"],
+    // Invalid or missing ones fall back to the dashboard.
+    ["//evil.example/x", "/dashboard"],
+    ["/\\evil.example", "/dashboard"],
+    ["https://evil.example", "/dashboard"],
+    ["javascript:alert(1)", "/dashboard"],
+    ["/login", "/dashboard"],
+    ["", "/dashboard"],
+    [undefined, "/dashboard"],
   ])("safeNextPath(%s) → %s", (input, expected) => {
     expect(safeNextPath(input)).toBe(expected);
   });
@@ -30,12 +41,18 @@ describe("auth routing", () => {
       type: "redirect", to: "/login?next=%2Fpeople%3Fselected%3Dx",
     });
     expect(decideRoute({ pathname: "/", search: "", authenticated: false })).toEqual({ type: "redirect", to: "/login" });
+    expect(decideRoute({ pathname: "/dashboard", search: "", authenticated: false })).toEqual({
+      type: "redirect", to: "/login?next=%2Fdashboard",
+    });
   });
 
   it("lets signed-out users reach /login and sends signed-in users away from it", () => {
     expect(decideRoute({ pathname: "/login", search: "", authenticated: false })).toEqual({ type: "continue" });
-    expect(decideRoute({ pathname: "/login", search: "", authenticated: true })).toEqual({ type: "redirect", to: "/tasks" });
-    expect(decideRoute({ pathname: "/tasks", search: "", authenticated: true })).toEqual({ type: "continue" });
+    expect(decideRoute({ pathname: "/login", search: "", authenticated: true })).toEqual({ type: "redirect", to: "/dashboard" });
+    // Signed-in users reach every app page directly; nothing is redirected to the dashboard.
+    for (const pathname of ["/dashboard", "/tasks", "/companies", "/people", "/network", "/reauthenticated"]) {
+      expect(decideRoute({ pathname, search: "?selected=x", authenticated: true })).toEqual({ type: "continue" });
+    }
   });
 
   it("lets signed-out Server Action calls reach the action (which answers \"signed out\")", () => {

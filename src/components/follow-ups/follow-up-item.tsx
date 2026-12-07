@@ -10,13 +10,14 @@ import type { IsoDate } from "@/lib/dates/local-date";
 import { completedLabel, dueLabel } from "@/lib/follow-ups/grouping";
 import { meetingLabel } from "@/lib/meetings/meetings";
 import { cn } from "@/lib/utils";
+import { KIND_LABEL, type EntryRef } from "@/lib/workspace/types";
 
 /** Descriptions longer than this (or with line breaks) start clamped to two lines. */
 const LONG_DESCRIPTION = 140;
 
 /** One follow-up row: completion checkbox, title, dates, meeting link, description, actions. */
 export function FollowUpItem({
-  row, today, meeting, pending, onToggle, onEdit, onMove, onDelete, onOpenMeeting,
+  row, today, meeting, pending, onToggle, onEdit, onMove, onDelete, onOpenMeeting, entry,
 }: {
   row: FollowUpRow;
   today: IsoDate;
@@ -28,6 +29,12 @@ export function FollowUpItem({
   onMove: () => void;
   onDelete: () => void;
   onOpenMeeting: () => void;
+  /**
+   * Lists spanning several entries (the dashboard) show the linked entry as a
+   * link; undefined `ref` means the entry is not loaded. Omitted in an entry's
+   * own Overview.
+   */
+  entry?: { ref: EntryRef | undefined; onOpen: () => void };
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
@@ -56,6 +63,20 @@ export function FollowUpItem({
           )}
         </p>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+          {entry &&
+            (entry.ref ? (
+              <button
+                type="button"
+                onClick={entry.onOpen}
+                aria-label={`Open ${KIND_LABEL[entry.ref.kind].one.toLowerCase()} ${entry.ref.name}`}
+                className="inline-flex min-w-0 items-center gap-1 text-left underline-offset-2 hover:text-foreground hover:underline"
+                data-follow-up-entry
+              >
+                <span className="truncate">{KIND_LABEL[entry.ref.kind].one} · <span className="font-medium text-foreground">{entry.ref.name}</span></span>
+              </button>
+            ) : (
+              <span>Unknown entry</span>
+            ))}
           <DateInfo row={row} today={today} />
           {row.meeting_note_id &&
             (meeting ? (

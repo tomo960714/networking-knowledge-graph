@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CloudOff, ListTree, Loader2, Network, Users } from "lucide-react";
+import { Building2, CloudOff, LayoutDashboard, ListTree, Loader2, Network, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { SignInAgainLink } from "@/components/auth/sign-in-again-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 const NAV = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/network", label: "Network", icon: Network },
   { href: "/tasks", label: "Tasks", icon: ListTree },
   { href: "/companies", label: "Companies", icon: Building2 },

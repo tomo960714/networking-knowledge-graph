@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  addDays, daysBetween, formatCalendarDate, formatLocalDate, isInWindow, localToday, msUntilNextLocalDay,
+  addDays, daysBetween, formatCalendarDate, formatLocalDate, isInWindow, localDateOf, localToday, msUntilNextLocalDay,
   systemCalendar, upcomingWindow, zoneCalendar,
 } from "./local-date";
 
@@ -32,6 +32,24 @@ describe("localToday", () => {
     expect(localToday(new Date(2028, 1, 29, 23, 59, 59))).toBe("2028-02-29");
     expect(localToday(new Date(2027, 0, 1, 0, 0, 0))).toBe("2027-01-01");
     expect(systemCalendar.dateOf(new Date(2026, 11, 2, 0, 0, 1))).toBe("2026-12-02");
+  });
+});
+
+describe("localDateOf: the calendar date of a stored timestamp", () => {
+  it("maps a timestamp to the date of the given time zone, around local midnight", () => {
+    const budapest = zoneCalendar("Europe/Budapest"); // UTC+1 in December
+    expect(localDateOf("2026-12-06T22:59:59Z", budapest)).toBe("2026-12-06");
+    expect(localDateOf("2026-12-06T23:00:00Z", budapest)).toBe("2026-12-07");
+    const newYork = zoneCalendar("America/New_York"); // UTC-5 in December
+    expect(localDateOf("2026-12-07T04:59:59Z", newYork)).toBe("2026-12-06");
+    expect(localDateOf("2026-12-07T05:00:00Z", newYork)).toBe("2026-12-07");
+    // The same instant is a different calendar date in different zones.
+    expect(localDateOf("2026-12-07T02:00:00+00:00", budapest)).toBe("2026-12-07");
+    expect(localDateOf("2026-12-07T02:00:00+00:00", newYork)).toBe("2026-12-06");
+  });
+
+  it("gives null for an unreadable timestamp", () => {
+    expect(localDateOf("not a time", zoneCalendar("UTC"))).toBeNull();
   });
 });
 

@@ -10,8 +10,8 @@
  *   (Date getters); tests use `zoneCalendar("Europe/Budapest")` etc., which
  *   is deterministic without changing the process time zone.
  *
- * Shared by the follow-up Overview and the future dashboard (Phase 6.6),
- * whose "upcoming" window is today plus the following six days.
+ * Shared by the follow-up Overview and the dashboard, whose "upcoming"
+ * window is today plus the following six days.
  */
 
 export type IsoDate = string;
@@ -39,6 +39,16 @@ export function zoneCalendar(timeZone: string): LocalCalendar {
       return `${parts.year}-${parts.month}-${parts.day}`;
     },
   };
+}
+
+/**
+ * The calendar date of a stored timestamp (e.g. a follow-up's completed_at)
+ * in the given (default: the browser's) time zone. The timestamp itself is
+ * never changed; invalid input gives null.
+ */
+export function localDateOf(timestamp: string, calendar: LocalCalendar = systemCalendar): IsoDate | null {
+  const d = new Date(timestamp);
+  return Number.isNaN(d.getTime()) ? null : calendar.dateOf(d);
 }
 
 /** Today's calendar date in the given (default: the browser's) time zone. */

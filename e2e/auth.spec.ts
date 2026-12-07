@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { loadE2EEnv } from "./support/env";
 
-const PROTECTED = ["/tasks", "/companies", "/people", "/network", "/people?selected=x&note=y", "/reauthenticated"];
+const PROTECTED = ["/dashboard", "/tasks", "/companies", "/people", "/network", "/people?selected=x&note=y", "/reauthenticated"];
 
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -39,6 +39,18 @@ test.describe("signed out", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/people");
+    await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("signing in without a requested page opens the dashboard", async ({ page }) => {
+    const env = loadE2EEnv();
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(env.email);
+    await page.getByLabel("Password").fill(env.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 });

@@ -26,7 +26,8 @@ Client state: WorkspaceProvider (reducer) + autosave registry ┘
   redirected, so the action itself can answer "signed out" and the client can
   offer recovery instead of treating it as a network failure. The routing
   decision is a pure, tested function (`src/lib/auth/routing.ts`), which also
-  restricts `next` to same-app paths.
+  restricts `next` to same-app paths. Without a valid `next`, signing in (and
+  `/`) leads to `/dashboard`; valid deep links are kept.
 - **Pages:** `requireSession()` (`src/lib/auth/session.ts`) runs in the
   protected layout **and** in every page. It validates the access token with
   `getClaims()` (signature and expiry); cookie contents alone are never
@@ -104,7 +105,8 @@ graph would treat entries as unplaced and overwrite their saved positions.
 
 ## Workspace state
 
-- Each section page (`/network`, `/tasks`, `/companies`, `/people`) loads
+- Each section page (`/dashboard`, `/network`, `/tasks`, `/companies`,
+  `/people`) loads
   the whole workspace on the server in one parallel batch
   (`src/lib/workspace/load.ts`): entries, relationships, types, tags, the
   section's notes, all meeting notes and all follow-ups (open and
@@ -130,6 +132,34 @@ graph would treat entries as unplaced and overwrite their saved positions.
   (`?selected=…`, `?note=…`, `?status=…`, `?group=status`), updated through
   the History API without a reload.
 - Lists, search and filtering run in the browser over the loaded data.
+
+## Dashboard
+
+- **Data:** `/dashboard` uses the People page's workspace load
+  (`loadWorkspace(db, "person")`: every person note, so every meeting) — no
+  extra queries; a failed load shows the error page, never an empty
+  dashboard.
+- **Derivation** (`src/lib/dashboard/derive.ts`, pure and unit-tested):
+  `deriveDatedDashboard` (follow-up sections, the later count, reconnect
+  suggestions, recent meetings; needs the local date, so it runs only in the
+  browser and again at local midnight) and `derivePeopleOverview`
+  (empty-workspace check, recommended contacts, status counts; date-free).
+  Follow-up sections reuse `groupFollowUps`; Recently completed compares the
+  local calendar date of `completed_at` (`localDateOf`) with today and the
+  previous 13 days (a future date is excluded). Recommendation recency uses
+  the originating meeting's date, else the UTC date of the relationship's
+  `created_at` (never `updated_at`); ties by `created_at`, then id.
+- **Shared follow-up actions:** `useFollowUpActions`
+  (`src/components/follow-ups/use-follow-up-actions.tsx`) holds the
+  server-confirmed mutations used by both the Overview and the dashboard —
+  complete / reopen, edit, move, delete, pending guards, failure toasts with
+  Retry, sign-in recovery, `not_found` handling and the dialogs. Each view
+  supplies only its grouping, focus targets and announcements through
+  callbacks.
+- **Focus:** after a change the dashboard tries a list of focus candidates
+  (the row, its neighbours in the visible list, the section heading),
+  skipping anything hidden; collapsed sections are never expanded by a
+  change. Section headings are focusable targets for the summary links.
 
 ## After-meeting workflow
 

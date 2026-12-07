@@ -45,6 +45,8 @@ type CreateProps = {
   onCreated: (row: FollowUpRow) => void;
   /** Opens the edit dialog of an existing follow-up (after an id conflict). */
   onEditExisting: (row: FollowUpRow) => void;
+  /** Where focus goes when the dialog closes (default: the element that opened it). */
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 type EditProps = {
@@ -160,7 +162,7 @@ function generalErrors(fieldErrors: Record<string, string>): string[] {
 
 // --- Create ----------------------------------------------------------------------
 
-function CreateFollowUpDialog({ entity, open, onOpenChange, onCreated, onEditExisting }: CreateProps) {
+function CreateFollowUpDialog({ entity, open, onOpenChange, onCreated, onEditExisting, onCloseAutoFocus }: CreateProps) {
   const router = useRouter();
   const { data, dispatch, entries } = useWorkspace();
   const [state, setState] = useState<CreationState>(() => initialCreation());
@@ -266,7 +268,7 @@ function CreateFollowUpDialog({ entity, open, onOpenChange, onCreated, onEditExi
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (busy) return; if (o) onOpenChange(true); else requestClose(); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         <form onSubmit={(e) => void submit(e)} className="grid gap-4" aria-busy={busy || undefined}>
           <DialogHeader>
             <DialogTitle>New follow-up</DialogTitle>
