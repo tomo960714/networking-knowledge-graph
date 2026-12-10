@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Browser-test build and reports.
     ".next-e2e/**",
     ".next-e2e-smoke/**",
+    // Manual QA development server cache (npm run dev:qa).
+    ".next-qa/**",
     "playwright-report*/**",
     "test-results*/**",
   ]),
