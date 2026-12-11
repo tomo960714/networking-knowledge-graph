@@ -90,7 +90,12 @@ union all select 'tags', count(*) from public.tags where name like 'RLS-VERIFY%'
 union all select 'relationship_types', count(*) from public.relationship_types where name like 'RLS-VERIFY%';
 ```
 
-Deleting the two temporary accounts removes anything they still own (cascade).
+Deleting the two temporary accounts normally removes anything they still own
+(cascade). Not verified: an account that still owns the custom relationship
+type **and** relationships using it — `relationships.type_id` is
+`ON DELETE RESTRICT`, so depending on the order of the cascades the account
+deletion may be refused. If it is, delete the run's relationships (then the
+type) in the Table Editor first, then delete the account.
 
 ## Follow-ups (`npm run verify:hosted:follow-ups`)
 
@@ -99,10 +104,14 @@ Deleting the two temporary accounts removes anything they still own (cascade).
 data-access functions with two temporary accounts. It is separate from the
 check above and never uses `.env.local`.
 
-**Status: passed** (December 2026, dedicated test project): all 24 checks
-passed, cleanup complete with every tracked row verified gone. The
-project-targeting guard was also seen to refuse a run whose
-`CONFIRM_TEST_PROJECT` did not match, before any request was sent.
+**Status: passed** (December 2026, dedicated test project). First run: all
+24 checks of sections 1–4 passed, cleanup complete with every tracked row
+verified gone; the project-targeting guard was also seen to refuse a run
+whose `CONFIRM_TEST_PROJECT` did not match, before any request was sent.
+Latest run: **30/30** (27.8 s), including the six batch-read checks of
+section 5 used by the after-meeting workflow's reconciliation. Removal of
+the temporary accounts and their password variables after that run has not
+been recorded yet.
 
 ### Safety guards (checked before the first write)
 
@@ -162,8 +171,8 @@ project-targeting guard was also seen to refuse a run whose
    than answered with an empty list; invalid input (empty, over 50, repeated
    ids) is refused before any request.
 
-Sections 1–4 passed on the dedicated test project. Section 5 is prepared
-but **has not been run yet**; it uses the same command, accounts, guards and
+Sections 1–5 passed on the dedicated test project (latest run 30/30,
+December 2026). Section 5 uses the same command, accounts, guards and
 cleanup, and its rows are tracked and deleted like all others.
 
 ### Prerequisites

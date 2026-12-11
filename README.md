@@ -119,8 +119,10 @@ cp .env.example .env.local
 ```
 
 Fill in `.env.local` with your project's URL and **publishable** key
-(Dashboard → Project Settings → API Keys / Data API). Never use a secret or
-service-role key here; the app rejects a secret key in this variable.
+(Dashboard → Project Settings → API Keys / Data API). Only a modern
+publishable key (`sb_publishable_…`) is accepted: the app refuses secret
+keys, legacy JWT keys (anon or service_role) and malformed values, naming
+the variable but never printing its value.
 
 ### Database setup
 
@@ -214,43 +216,48 @@ are excluded from version control; only the `.example` templates are tracked.
 
 ## Current status
 
-Under active development; run locally only.
+Under active development; run locally only. **Not deployed, and not
+production-ready.** An invite-only alpha for a few trusted testers is the
+next step; its deployment has not been configured yet.
 
-- The features listed above are implemented and covered by the automated
-  test suite (`npm run check`).
-- Follow-ups: the database layer (verified locally and on a hosted project
-  with the SQL verification scripts), the application infrastructure
-  (verified through the real Data API on a dedicated test project) and the
-  management interface in the entry Overview are implemented. The interface
-  is covered by component tests in a simulated browser (jsdom) and its main
-  workflows passed manual acceptance testing in a browser; it is not covered
-  by automated browser tests.
-- After-meeting workflow: implemented, covered by unit and component tests
-  (jsdom), and its main workflows passed manual acceptance testing in a
-  browser; it is not covered by automated browser tests. The batch read it
-  uses to reconcile uncertain creations has a prepared but not yet executed
-  hosted verification.
-- Dashboard: implemented and covered by unit and component tests (jsdom);
-  a preliminary manual review in a browser was satisfactory, while detailed
-  manual acceptance testing is still pending. It is not covered by
-  automated browser tests.
-- Meeting preparation: implemented and covered by unit and component tests
-  (jsdom); preliminary manual checks in a browser passed, including an
-  inspection of the print preview. Detailed manual acceptance and
-  comprehensive print verification (different content lengths, themes,
-  browsers and PDF output) are still pending. Not covered by automated
-  browser tests.
-- All planned features of the current milestone are implemented; the next
-  step is a verification phase, followed by an invite-only alpha
-  deployment.
-- The full browser test suite has not yet been re-run under the current test
-  configuration.
-- The application has been used by a single user. Data isolation between
-  accounts is enforced and tested, but it has not been operated as a
-  multi-user service, and no production deployment has been configured or
-  verified.
+**Implemented:** all features listed above (Milestones 1–6, including
+follow-ups, the after-meeting workflow, the dashboard and meeting
+preparation).
 
-See the [roadmap](docs/ROADMAP.md) for details.
+**Automated verification:**
+
+- `npm run check` (lint, typecheck, 1,244 unit, component, server and
+  database tests) passes. Component tests run in a simulated browser
+  (jsdom); database tests run the real migrations in PGlite with simulated
+  Supabase roles.
+- Hosted verification through the real Data API on a dedicated test
+  project: the initial schema's Auth/RLS checks and the follow-up checks
+  (30/30, December 2026) passed.
+- Browser (Playwright) tests: the full suite last passed on 2026-11-29,
+  before the current guarded test configuration and before the follow-up
+  interface, after-meeting workflow, dashboard and meeting preparation were
+  added; those features have no browser tests. Only the offline smoke tests
+  have run under the current configuration (2026-11-30). See
+  [E2E_TESTING.md](docs/E2E_TESTING.md#6-run-history-and-known-limitations).
+- `npm audit`: no known vulnerabilities at the last check (December 2026).
+
+**Manual verification:** a consolidated manual acceptance in a real browser
+(December 2026) covered authentication, core networking, the meeting and
+after-meeting workflow, the dashboard, meeting preparation, printing
+(collapsed and multipage content, dark theme), deletion and data integrity,
+general usability (≈375 px width, light and dark themes, basic keyboard
+navigation) and date handling. The one defect it found was fixed and
+retested.
+
+**Not yet verified:** detailed screen-reader and accessibility testing,
+exhaustive concurrency (several tabs or devices), manual recovery from lost
+responses, real midnight rollover and extreme time zones, printing in other
+browsers, browser performance benchmarks, a current production build, and
+operation as a multi-user service. The application has been used by a
+single user; data isolation between accounts is enforced by Row Level
+Security and tested, but no deployment exists yet.
+
+**Known limitations:** see the [roadmap](docs/ROADMAP.md#known-limitations).
 
 ## Documentation
 

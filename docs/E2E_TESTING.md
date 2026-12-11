@@ -44,6 +44,9 @@ changes project settings or creates accounts.
 
 - `.env.e2e.local` must define both Supabase values, `E2E_EMAIL` and
   `E2E_PASSWORD`. Nothing falls back to `.env.local`.
+- The key must be a modern publishable key (`sb_publishable_…`); secret
+  keys and legacy JWT keys (anon or service_role) are refused, as in the
+  application itself.
 - The test project URL must differ from the URL in `.env.local` (compared
   without printing either).
 - `E2E_EMAIL` must end in `@example.invalid`.
@@ -129,7 +132,9 @@ Each run writes a new timestamped file `e2e/.perf/results-<date>T<time>.json`
 2. A protected page (`/tasks`) redirects to the login page when signed out.
 
 The smoke mode needs **no env file**: `E2E_SMOKE=1` uses the built-in
-placeholder `https://offline-smoke.invalid` (`.invalid` never resolves) and no
+placeholder `https://offline-smoke.invalid` (`.invalid` never resolves), a
+synthetic key in the publishable-key format the application requires
+(`sb_publishable_offline_smoke_synthetic`, not a credential) and no
 account. It never reads `.env.e2e.local` or `.env.local`, uses its own build
 folder (`.next-e2e-smoke`, checked by `verify`), and has no global
 setup/teardown and no stored session.
@@ -166,7 +171,7 @@ contain test-session tokens; delete them afterwards).
 
 | File | Covers |
 | --- | --- |
-| `auth.spec.ts` | Redirects of every protected route, wrong password, sign-in, reload, sign-out |
+| `auth.spec.ts` | Redirects of every protected route (including `/dashboard` and `/people/<id>/prepare`), wrong password, sign-in (lands on the dashboard), reload, sign-out |
 | `entries.spec.ts` | Create/edit task, company, person (persisted), subtask, navigation, duplicate warning, cancelled creation, delete confirmation |
 | `relationships.spec.ts` | Create, edit, delete, two per pair, direction kept, task–task not offered |
 | `meetings.spec.ts` | Meeting, recommended person from it (inline, status Recommended), link, navigation both ways, status persists, change/remove origin |
@@ -176,15 +181,32 @@ contain test-session tokens; delete them afterwards).
 | `performance.spec.ts` | Opt-in (`E2E_PERF=1`) timings at 100/300/500 entries |
 | `smoke.spec.ts` | Offline (`E2E_SMOKE=1`): no hardware GPU in Chromium, one signed-out redirect |
 
-## 6. Known limitations
+## 6. Run history and known limitations
 
-- The current guarded configuration (`maxFailures: 1`, explicit
-  `--disable-gpu`, separate build step) has so far been exercised only by the
-  offline smoke tests. The full authenticated suite and the performance suite
-  have not yet been re-run under it; see [ROADMAP.md](ROADMAP.md#deferred-verification).
-- Features added after the browser suite was written (People status grouping;
-  follow-ups at the database level) are covered by unit, component and
-  database tests only.
+| Run | Date | Configuration | Result |
+| --- | --- | --- | --- |
+| Full authenticated suite | 2026-11-29 | Before the guarded configuration | 39/39 passed, cleanup complete |
+| Performance suite | 2026-11-29 | Before the guarded configuration | 4/4 passed, datasets removed |
+| Offline smoke: GPU check | 2026-11-30 | Current guarded configuration | Passed |
+| Offline smoke: signed-out redirect | 2026-11-30 | Current guarded configuration | Passed |
+
+These are historical results. None of the suites has been run since; in
+particular:
+
+- The full authenticated suite and the performance suite have not been
+  re-run under the current guarded configuration (`maxFailures: 1`,
+  explicit `--disable-gpu`, separate build step), nor against the current
+  application. The `auth.spec.ts` additions for the dashboard and meeting
+  preparation have never been run.
+- The offline smoke test has not been re-run since the offline key became
+  a synthetic publishable-format value (December 2026); that value is
+  checked by the unit tests of the configuration.
+- Features added after the browser suite was written are not covered by
+  any spec: People status grouping, the follow-up interface, the
+  after-meeting workflow, the dashboard and meeting preparation (including
+  printing). They are covered by unit, component (jsdom) and database tests,
+  and their main workflows passed manual acceptance in a browser; see
+  [ROADMAP.md](ROADMAP.md#verification-status).
 - Chromium only; no Firefox or WebKit.
 - Not covered: two tabs editing the same record (documented last-save-wins
   behaviour), visual details such as colours and label placement, database

@@ -2,8 +2,9 @@
 
 Status of the application as of December 2026. "Implemented" means available
 in the UI and covered by the automated test suite (`npm run check`); see
-[Deferred verification](#deferred-verification) for what has not been
-re-verified in a browser.
+[Verification status](#verification-status) for what was verified manually
+in a browser and what was not. The application runs locally only: it is
+not deployed and not production-ready.
 
 ## Implemented
 
@@ -17,7 +18,8 @@ re-verified in a browser.
   kind and direction rules; custom labels.
 - **Notes and meetings:** dated notes on any entry; structured meeting notes
   for people (topics, recommendations, takeaways, next steps); relationships
-  can reference the meeting they came from; networking summary per person.
+  can reference the meeting they came from; networking summary per person
+  (the most recent meeting is the latest one dated today or earlier).
 - **Follow-ups** in every entry's Overview: groups for overdue, upcoming
   (every future date), no due date and completed, using the browser's local
   calendar date (updated at midnight); create, edit, complete / reopen, move
@@ -81,25 +83,21 @@ re-verified in a browser.
 
 ## In progress
 
-- **Follow-ups (remaining parts).** The database layer, the application
-  infrastructure (verified through the real Data API on a dedicated test
-  project), the management interface in the entry Overview and the
-  after-meeting workflow, the dashboard and meeting preparation are done —
-  all planned feature implementations of this milestone are complete.
-  Still to come: the verification step and the alpha deployment (below). See [DATA_MODEL.md](DATA_MODEL.md#follow-ups).
+- **Verification of the current milestone: completed** (December 2026) —
+  automated checks, hosted verification of the follow-up data layer, a
+  consolidated manual acceptance in a browser, and corrections for the
+  issues it found (see [Verification status](#verification-status)).
+- **Invite-only alpha deployment (next, not yet configured):** a separate
+  database project, hosting configuration, production build verification,
+  account provisioning without public sign-up, a decision on password
+  management, security headers, isolation and account-deletion checks in
+  the deployed environment, backup and privacy expectations, tester
+  onboarding and a final smoke test of the deployed application.
 
 ## Planned
 
-- A verification step (next): detailed manual acceptance of the dashboard
-  and meeting preparation (including comprehensive print verification),
-  the hosted verification of the batch read used by the after-meeting
-  workflow, a review of the person Overview's networking summary (it
-  still treats a meeting dated in the future as the most recent one,
-  unlike meeting preparation and the dashboard), and the remaining
-  deferred checks listed below.
-- A first, invite-only alpha deployment (not yet configured).
-- Later: an opportunities view (capability → company → contact), an activity
-  timeline, further graph enhancements.
+- After alpha feedback: an opportunities view (capability → company →
+  contact), an activity timeline, further graph enhancements.
 
 Out of scope by design: priorities, notifications, background reminders and
 automatic status changes.
@@ -156,68 +154,67 @@ automatic status changes.
   and older completed ones are only counted or omitted there (they stay in
   their entry's Overview). A meeting dated in the future is not listed under
   Recent meetings and makes that person ineligible for reconnecting.
+- After-meeting workflow: if the meeting is deleted (and the data reloaded)
+  while a recommendation from that meeting is still being recorded, the
+  recommendation form disappears and the workflow can be closed before the
+  request has answered; its result still reaches the loaded data, and
+  nothing is sent twice. Accepted for the alpha.
+- There is no in-app password change or password recovery; accounts are
+  created by the project owner.
 - A database outage during autosave shows "Save failed" with Retry (not
   retried automatically).
 - Sessions depend on an accurate system clock.
 - Browser tests run in Chromium only.
 
-## Deferred verification
+## Verification status
 
-- **Follow-up interface:** covered by component tests in a simulated browser
-  (jsdom), and its main workflows (create, group, edit, complete / reopen,
-  duplicate warnings, move, delete, deletion counts, unsaved-form
-  protection, persistence after reload, layout) passed manual acceptance
-  testing in a browser. Not covered by automated browser tests, and not
-  manually verified: screen-reader announcements and detailed keyboard /
-  focus behaviour, uncertain-outcome recovery after a lost response, and
-  regrouping at local midnight (these are covered by component tests only).
-- **After-meeting workflow:** covered by unit tests and component tests in a
-  simulated browser (jsdom), and its main workflows (next-step suggestions,
-  manual and successive batch creation, duplicate warnings, meeting
-  references, Mark as Met, recommended people, referrer thank-yous, discard
-  confirmation, usability) passed manual acceptance testing in a browser.
-  Not covered by automated browser tests, and not manually verified:
-  advanced failure recovery (uncertain outcomes, reconciliation, id
-  conflicts, missing-item re-creation, uncertain recommendations),
-  concurrency (other tabs or devices), screen-reader announcements and
-  detailed keyboard / focus behaviour (covered by component tests only).
-  The batch read it uses for reconciliation has a prepared hosted verification
-  (`npm run verify:hosted:follow-ups`, section 5) that has not been run yet;
-  the rest of the follow-up hosted verification passed earlier.
-- **Dashboard:** covered by unit tests and component tests in a simulated
-  browser (jsdom); a preliminary manual review in a browser was
-  satisfactory, but detailed manual acceptance (routing and deep links,
-  follow-up actions across sections, failure recovery, reconnect and
-  recommendation behaviour, long lists, empty workspace, layout, keyboard,
-  screen-reader announcements and midnight rollover) is still to be done
-  in the planned verification step before the alpha deployment. Not
-  covered by automated browser tests. The browser test definitions were updated for
-  the new default page (`/dashboard` protected; signing in without a
-  requested page opens it) but have not been run.
-- **Meeting preparation:** covered by unit tests and component tests in a
-  simulated browser (jsdom), including the structure prepared for printing
-  (collapsed and "Show all" content kept in the page and marked for print).
-  Preliminary manual checks in a browser passed: opening it from a
-  person's Overview, the recorded identity, meeting history and
-  follow-ups, expanding earlier meetings and long descriptions, links to
-  related entries and originating meetings, back to the person, and an
-  inspection of the print preview (collapsed content included, no clipping
-  or application navigation in the inspected printout). Still to be done in
-  the planned verification step: detailed manual acceptance and
-  comprehensive print verification (different content lengths, page
-  breaks, light and dark themes, other browsers, PDF output). Not manually
-  verified: screen-reader behaviour and advanced accessibility, all date
-  boundaries, all sign-in and not-found scenarios. The protected-route
-  browser test definition was extended but not run.
-- **Browser end-to-end suite:** the full authenticated Playwright suite and
-  the performance suite have not been re-run under the current, more
-  conservative test configuration. Only the offline smoke tests have run
-  under it. Features added since (People status view) are covered by
-  component tests only.
-- **Multi-user operation:** data isolation between accounts is enforced by RLS
-  and tested (simulated locally, and with two real accounts through the
-  hosted API for the initial schema and for follow-ups). The application has been used and
-  manually tested by a single user; it has not been operated or load-tested
-  as a multi-user service.
-- **Deployment:** the application has only been run locally. No production
-  deployment configuration is provided or verified.
+**Automated (current):** `npm run check` — lint, typecheck and 1,244 unit,
+component (simulated browser, jsdom), server and database (PGlite) tests —
+passes. Hosted verification through the real Data API with two temporary
+accounts passed for the initial schema and for follow-ups (30/30, including
+the batch read used for reconciliation by the after-meeting workflow).
+`npm audit` reported no vulnerabilities at the last check.
+
+**Manual (December 2026):** a consolidated acceptance in a real browser
+covered authentication; core networking (entries, relationships, notes,
+graph); meetings and the after-meeting workflow; the dashboard; meeting
+preparation; printing (collapsed content, long multipage content, dark
+theme); deletion and data integrity; general usability (≈375 px width,
+light and dark themes, basic keyboard navigation); and date handling. It
+found one defect (the after-meeting workflow could not be closed after
+recording a recommendation), which was fixed and retested, together with a
+correction of the networking summary for future-dated meetings and a
+stricter check of the public key. The results are recorded per scenario,
+not per individual check, so the detailed per-feature checklists are not
+claimed as passed item by item.
+
+**Browser tests (historical):** the full Playwright suite (39 tests) and
+the performance suite passed on 2026-11-29, before the current guarded test
+configuration and before the follow-up interface, after-meeting workflow,
+dashboard and meeting preparation existed; these features have no browser
+tests. The offline smoke tests passed under the current configuration on
+2026-11-30 and have not been re-run since the offline key format changed.
+
+**Deferred (not verified):**
+
+- The full authenticated Playwright suite and the performance benchmarks
+  (100 / 300 / 500 entries) under the current configuration.
+- A production build of the current code (`npm run build`).
+- Detailed screen-reader and accessibility testing (beyond basic keyboard
+  navigation and the earlier automated axe scans).
+- Exhaustive concurrency: several tabs or devices editing or deleting the
+  same data (documented last-save-wins behaviour).
+- Manual recovery from lost or uncertain responses (uncertain outcomes,
+  reconciliation, id conflicts, re-creating missing follow-ups, uncertain
+  recommendations) — covered by component tests and, for the batch read,
+  hosted verification only.
+- Real midnight rollover and extreme time zones (covered by tests with
+  simulated clocks and explicit time zones).
+- Printing and PDF output in browsers other than the one used for the
+  manual acceptance.
+- **Multi-user operation and deployment:** data isolation between accounts
+  is enforced by Row Level Security and tested (locally with simulated
+  roles, and with two real accounts through the hosted API). The
+  application has been used by a single user, has only been run locally,
+  and has not been operated or load-tested as a multi-user service. No
+  deployment configuration exists yet.

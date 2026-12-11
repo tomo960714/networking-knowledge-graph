@@ -53,7 +53,9 @@ Client state: WorkspaceProvider (reducer) + autosave registry ┘
   RLS limits every row to its owner. The proxy and page checks are for user
   experience; RLS is the security boundary.
 - **Configuration:** `src/lib/env.ts` validates the public Supabase URL and
-  key and rejects a secret key (`sb_secret_…`) placed in the public variable.
+  key. Only a modern publishable key (`sb_publishable_…`) is accepted;
+  secret keys, legacy JWT keys (anon or service_role) and malformed values
+  are rejected, and errors name the variable without its value.
 
 ## Database access
 
