@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, ChevronsUpDown, ClipboardList, CornerDownRight, ExternalLink, Loader2, Plus, Users } from "lucide-react";
 import { AutosaveCheckbox, AutosaveInput, AutosaveSelect, AutosaveTextarea, type FieldController } from "@/components/autosave/fields";
+import { useLocalToday } from "@/components/follow-ups/use-local-today";
 import { TagInput } from "@/components/tags/tag-input";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -217,12 +218,15 @@ function PrepareForMeetingLink({ personId, controller }: { personId: string; con
 /**
  * Compact networking summary built from existing data: who recommended or
  * introduced this person, whom they recommended or introduced, the most recent
- * meeting and its next steps. (The full history is in the Notes tab.)
+ * meeting (dated today or earlier) and its next steps. (The full history is in
+ * the Notes tab.) The meeting part depends on the browser's local date, so it
+ * renders only after hydration.
  */
 function NetworkingSummaryCard({ personId }: { personId: string }) {
   const { data, typesById } = useWorkspace();
   const navigation = useEntryNavigation();
-  const summary = networkingSummary(personId, data, typesById);
+  const today = useLocalToday();
+  const summary = networkingSummary(personId, data, typesById, today);
   const { referredBy, referred, latestMeeting, latestNextSteps } = summary;
   if (referredBy.length === 0 && referred.length === 0 && !latestMeeting) return null;
   return (

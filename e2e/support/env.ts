@@ -89,6 +89,10 @@ export function validateE2EEnv(
     fail("NEXT_PUBLIC_SUPABASE_URL in .env.e2e.local must not be the real project (it equals .env.local)");
   }
   if (new URL(supabaseUrl).hostname.endsWith(".invalid")) fail("NEXT_PUBLIC_SUPABASE_URL is a placeholder (.invalid); use the test project's URL");
+  // The application accepts only a modern publishable key (src/lib/env.ts); refuse anything else here, early.
+  if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(e2e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!.trim())) {
+    fail("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_…); secret and legacy keys are refused");
+  }
   const email = e2e.E2E_EMAIL!.trim();
   if (!email.toLowerCase().endsWith("@example.invalid")) fail("E2E_EMAIL must end in @example.invalid");
 
@@ -112,7 +116,8 @@ function parsePort(portSetting: string | undefined, fail: (problem: string) => n
 /** Built-in values of the offline smoke run. Not credentials: the host can never resolve. */
 export const OFFLINE_SMOKE = {
   supabaseUrl: "https://offline-smoke.invalid",
-  supabaseKey: "offline-smoke-no-key",
+  // Synthetic, in the publishable-key format the application requires; never sent anywhere real.
+  supabaseKey: "sb_publishable_offline_smoke_synthetic",
 } as const;
 
 /** Pure (unit-tested): the offline smoke configuration — no file, no account. */

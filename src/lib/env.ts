@@ -38,8 +38,10 @@ export function parseSupabaseEnv(raw: RawEnv): EnvResult {
 
   if (!publishableKey) {
     missing.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-  } else if (publishableKey.startsWith("sb_secret_")) {
-    // Guard against accidentally exposing the secret key to the browser.
+  } else if (!isPublishableKey(publishableKey)) {
+    // Only a modern publishable key may reach the browser: secret keys
+    // (sb_secret_…), legacy JWT keys (anon or service_role) and malformed
+    // values are refused. Same format as the manual QA launcher.
     invalid.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   }
 
@@ -48,6 +50,13 @@ export function parseSupabaseEnv(raw: RawEnv): EnvResult {
   }
 
   return { ok: true, env: { url: url!, publishableKey: publishableKey! } };
+}
+
+/** Modern publishable key format (sb_publishable_…). */
+export const PUBLISHABLE_KEY_PATTERN = /^sb_publishable_[A-Za-z0-9_-]+$/;
+
+export function isPublishableKey(key: string): boolean {
+  return PUBLISHABLE_KEY_PATTERN.test(key);
 }
 
 function isHttpUrl(value: string): boolean {
@@ -78,7 +87,11 @@ export function requireSupabaseEnv(): SupabaseEnv {
   if (!result.ok) {
     const problems = [
       ...result.missing.map((name) => `${name} is missing`),
-      ...result.invalid.map((name) => `${name} is invalid`),
+      ...result.invalid.map((name) =>
+        name === "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          ? `${name} is invalid (expected a publishable key, sb_publishable_…; secret and legacy keys are refused)`
+          : `${name} is invalid`,
+      ),
     ];
     throw new Error(
       `Supabase configuration error: ${problems.join("; ")}. ` +

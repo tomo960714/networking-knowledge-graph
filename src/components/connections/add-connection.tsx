@@ -166,13 +166,16 @@ export function AddConnection({
       ? [...matches.fromMeeting, ...matches.elsewhere].find((r) => r.source_note_id === effectiveMeetingId && !uncertain.baseline.includes(r.id))
       : undefined;
   useEffect(() => {
-    if (!appeared) return;
+    // While "Record again anyway" is in flight, wait for its answer: the form
+    // must not close (and stop tracking) an unresolved request. Its outcome
+    // decides afterwards (success reports it; otherwise this runs again).
+    if (!appeared || pending) return;
     // Found after a reload. It may come from the uncertain attempt or from elsewhere:
     // report what exists, close the form, send nothing again.
     onCreated?.(appeared, "found");
     toast.success("A matching recommendation from this meeting now exists. Nothing was sent again.");
     onDone();
-  }, [appeared, onCreated, onDone]);
+  }, [appeared, pending, onCreated, onDone]);
 
   const chooseOther = (entry: EntryRef) => {
     setOther(entry);

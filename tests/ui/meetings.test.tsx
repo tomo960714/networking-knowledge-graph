@@ -5,7 +5,7 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILTIN_TYPES, company, note, person, relationship, renderWithProviders, workspace } from "./helpers";
 
 let searchParams = new URLSearchParams();
@@ -315,5 +315,54 @@ describe("follow-up", () => {
     await user.click(screen.getByRole("tab", { name: /Notes/ }));
     await chooseOption(user, screen.getByRole("combobox", { name: "Contact status" }), "Contacted");
     await waitFor(() => expect(entries.updateEntry).toHaveBeenCalledWith("person", s.john.id, { contact_status: "contacted" }));
+  });
+});
+
+// The same DetailsPanel → PersonOverview is shown in People (entry-section) and in Network (network-view).
+describe("networking summary with future-dated meetings (C1)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 7, 12, 0, 0)); // local 7 Dec 2026
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const panel = (row: ReturnType<typeof person>, data: ReturnType<typeof workspace>) =>
+    renderWithProviders(
+      <EntryNavigationProvider value={navigation}>
+        <DetailsPanel kind="person" row={row} onClose={() => {}} onSelect={() => {}} />
+      </EntryNavigationProvider>,
+      data,
+    );
+
+  it("shows the latest past meeting and its next steps, not a later future meeting", () => {
+    const s = scenario();
+    const future = note({ entity_id: s.jane.id, kind: "meeting", note_date: "2026-12-20", topics: "Planned demo", next_steps: "Future step" });
+    panel(s.jane, workspace({ people: [s.jane, s.john], notes: [s.meeting, s.older, future] }));
+    const summary = screen.getByRole("region", { name: "Networking summary" });
+    expect(within(summary).getByText("Most recent meeting")).toBeTruthy();
+    expect(within(summary).getByRole("button", { name: /15 Nov 2026/ })).toBeTruthy();
+    expect(within(summary).getByText("Message John on LinkedIn")).toBeTruthy();
+    expect(within(summary).queryByText(/Planned demo/)).toBeNull();
+    expect(within(summary).queryByText("Future step")).toBeNull();
+  });
+
+  it("a person with only future meetings is not shown as having met", () => {
+    const s = scenario();
+    const future = note({ entity_id: s.john.id, kind: "meeting", note_date: "2026-12-20", topics: "Planned coffee", next_steps: "Future step" });
+    panel(s.john, workspace({ people: [s.jane, s.john], notes: [future] }));
+    expect(screen.queryByRole("region", { name: "Networking summary" })).toBeNull();
+    expect(screen.queryByText("Most recent meeting")).toBeNull();
+    expect(screen.queryByText("Future step")).toBeNull();
+  });
+
+  it("with a referral and only future meetings, the referral is shown without a meeting", () => {
+    const s = scenario();
+    const future = note({ entity_id: s.john.id, kind: "meeting", note_date: "2026-12-20", next_steps: "Future step" });
+    const rec = relationship({ source_id: s.jane.id, target_id: s.john.id, type_id: typeId("recommended"), custom_label: null, source_note_id: s.meeting.id });
+    panel(s.john, workspace({ people: [s.jane, s.john], notes: [s.meeting, future], relationships: [rec] }));
+    const summary = screen.getByRole("region", { name: "Networking summary" });
+    expect(within(summary).getByText("Recommended or introduced by")).toBeTruthy();
+    expect(within(summary).queryByText("Most recent meeting")).toBeNull();
+    expect(within(summary).queryByText("Future step")).toBeNull();
   });
 });

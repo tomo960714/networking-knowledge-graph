@@ -62,7 +62,11 @@ export function AfterMeetingDialog({ person, meeting, onClose }: {
   );
   const recommendations = recommendationsFromMeeting(data.relationships, typesById, meeting);
 
-  const busy = batch.busy || recBusy;
+  // The recommendation form reports its own state while it is mounted. It
+  // unmounts as soon as it finishes (onDone), before it can report "no longer
+  // busy", so its last report only counts while the form is shown.
+  const recFormShown = adding && !!liveMeeting;
+  const busy = batch.busy || (recFormShown && recBusy);
   const unsavedWork = batch.dirty || batch.mayHaveCreated || (adding && recDirty);
   useUnfinishedForm(`after-meeting:${meeting.id}`, busy || unsavedWork);
 
@@ -86,7 +90,12 @@ export function AfterMeetingDialog({ person, meeting, onClose }: {
     setRecorded((list) => (list.includes(r.id) ? list : [...list, r.id]));
     setAnnouncement(`Recorded the recommendation of ${name}.`);
   }, [entries]);
-  const onRecDone = useCallback(() => setAdding(false), []);
+  const onRecDone = useCallback(() => {
+    // The form calls onDone only once no request of its own is in flight.
+    setAdding(false);
+    setRecBusy(false);
+    setRecDirty(false);
+  }, []);
 
   // Outcome summary: confirmed results only, uncertain ones named as such.
   const summary: string[] = [];

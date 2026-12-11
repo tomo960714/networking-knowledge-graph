@@ -335,7 +335,7 @@ export function eligibleReferrers(
   entries: ReadonlyMap<string, EntryRef>,
 ): Referrer[] {
   const byPerson = new Map<string, Referrer>();
-  for (const { relationship, otherId } of networkingSummary(personId, data, typesById).referredBy) {
+  for (const { relationship, otherId } of networkingSummary(personId, data, typesById, null).referredBy) {
     const entry = entries.get(otherId);
     if (!entry || entry.kind !== "person" || otherId === personId) continue;
     const kind = typesById.get(relationship.type_id!)?.key as ReferralKind;

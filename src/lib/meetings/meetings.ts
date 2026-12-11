@@ -7,6 +7,7 @@
 
 import type { EntityKind } from "@/lib/db/constants";
 import type { NoteRow, RelationshipRow, RelationshipTypeRow } from "@/lib/db/database.types";
+import type { IsoDate } from "@/lib/dates/local-date";
 
 /** Built-in types that mean "recommended or introduced (to me)". */
 export const REFERRAL_TYPE_KEYS = ["recommended", "introduced_me_to"] as const;
@@ -77,16 +78,26 @@ export type NetworkingSummary = {
   referredBy: Referral[];
   /** Entries this person recommended or introduced (outgoing referrals). */
   referred: Referral[];
+  /**
+   * The most recent meeting dated today or earlier (a future-dated meeting has
+   * not happened yet). Null without such a meeting, or while today's date is
+   * unknown (server rendering).
+   */
   latestMeeting: NoteRow | null;
   /** Next steps of the latest meeting (text as entered), if any. */
   latestNextSteps: string | null;
 };
 
-/** A compact summary of a person's networking situation, built from existing data. */
+/**
+ * A compact summary of a person's networking situation, built from existing
+ * data. `today` is the browser's local calendar date (null while it is
+ * unknown); only the latest meeting depends on it, referrals never do.
+ */
 export function networkingSummary(
   personId: string,
   data: { notes: readonly NoteRow[]; relationships: readonly RelationshipRow[] },
   typesById: ReadonlyMap<string, RelationshipTypeRow>,
+  today: IsoDate | null,
 ): NetworkingSummary {
   const notesById = new Map(data.notes.map((n) => [n.id, n]));
   const referredBy: Referral[] = [];
@@ -96,7 +107,13 @@ export function networkingSummary(
     if (r.target_id === personId) referredBy.push({ relationship: r, otherId: r.source_id, meeting: originMeeting(r, notesById) });
     else if (r.source_id === personId) referred.push({ relationship: r, otherId: r.target_id, meeting: originMeeting(r, notesById) });
   }
-  const latestMeeting = eligibleMeetings(data.notes, { id: personId, kind: "person" })[0] ?? null;
+  let latestMeeting: NoteRow | null = null;
+  if (today !== null) {
+    for (const n of data.notes) {
+      if (n.kind !== "meeting" || n.entity_id !== personId || n.note_date > today) continue;
+      if (!latestMeeting || compareNotesNewestFirst(n, latestMeeting) < 0) latestMeeting = n;
+    }
+  }
   const steps = latestMeeting?.next_steps?.trim();
   return { referredBy, referred, latestMeeting, latestNextSteps: steps ? steps : null };
 }

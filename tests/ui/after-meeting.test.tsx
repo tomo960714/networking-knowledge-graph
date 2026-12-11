@@ -835,6 +835,229 @@ describe("recommended contacts", () => {
   });
 });
 
+// --- Closing after recommendations (BUG-01) ---------------------------------------------------
+
+describe("closing the workflow after recommendations (BUG-01)", () => {
+  const recordOk = () => details.createRelationship.mockImplementation(async (input: object) => ({ ok: true, data: relationship(input) }));
+  const closed = () => waitFor(() => expect(screen.queryByRole("dialog", { name: "After this meeting" })).toBeNull());
+
+  async function recordTeo() {
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Recorded 1 recommendation: Teo Brandt.");
+  }
+
+  it("after recording an existing person, Close closes without asking and nothing is left unfinished", async () => {
+    recordOk();
+    const { registry } = setup(scenario().data);
+    await openWorkflow();
+    await recordTeo();
+    expect(inDialog().queryByRole("button", { name: "Record recommendation" })).toBeNull(); // form closed
+    expect(footerClose().hasAttribute("disabled")).toBe(false);
+    expect(registry.hasAnythingUnsaved()).toBe(false);
+    await user.click(footerClose());
+    await closed();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(probe.data!.relationships).toHaveLength(1); // saved data kept
+    expect(details.createRelationship).toHaveBeenCalledTimes(1);
+  });
+
+  it("after recording an existing person, Escape closes without asking", async () => {
+    recordOk();
+    setup(scenario().data);
+    await openWorkflow();
+    await recordTeo();
+    await user.keyboard("{Escape}");
+    await closed();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("after recording a new person, the workflow can be dismissed; the person and relationship exist once", async () => {
+    const mila = person({ name: "Mila Novak", contact_status: "recommended" });
+    entriesFx.createEntry.mockResolvedValue({ ok: true, data: mila });
+    recordOk();
+    const { registry } = setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.type(screen.getByPlaceholderText("Search by name…"), "Mila Novak");
+    await user.click(await screen.findByRole("option", { name: /New person “Mila Novak”/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Recorded 1 recommendation: Mila Novak.");
+    expect(registry.hasAnythingUnsaved()).toBe(false);
+    await user.keyboard("{Escape}");
+    await closed();
+    expect(entriesFx.createEntry).toHaveBeenCalledTimes(1);
+    expect(details.createRelationship).toHaveBeenCalledTimes(1);
+    expect(probe.data!.people.filter((p) => p.name === "Mila Novak")).toHaveLength(1);
+  });
+
+  it("after a relationship failure and a successful retry, the workflow closes; the person is created once", async () => {
+    const mila = person({ name: "Mila Novak", contact_status: "recommended" });
+    entriesFx.createEntry.mockResolvedValue({ ok: true, data: mila });
+    details.createRelationship.mockResolvedValueOnce(fail("retryable", "The change was not applied. Try again."));
+    recordOk();
+    setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.type(screen.getByPlaceholderText("Search by name…"), "Mila Novak");
+    await user.click(await screen.findByRole("option", { name: /New person “Mila Novak”/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText(/The recommendation was not recorded\./);
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Recorded 1 recommendation: Mila Novak.");
+    await user.click(footerClose());
+    await closed();
+    expect(entriesFx.createEntry).toHaveBeenCalledTimes(1);
+    expect(details.createRelationship).toHaveBeenCalledTimes(2);
+  });
+
+  it("after an uncertain outcome and a successful explicit retry, the workflow closes", async () => {
+    details.createRelationship.mockRejectedValueOnce(new Error("offline"));
+    recordOk();
+    const { registry } = setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Not certain whether the recommendation was recorded.");
+    await user.click(inDialog().getByRole("button", { name: "Record again anyway" }));
+    await inDialog().findByText("Recorded 1 recommendation: Teo Brandt.");
+    expect(registry.hasAnythingUnsaved()).toBe(false);
+    await user.click(footerClose());
+    await closed();
+    expect(details.createRelationship).toHaveBeenCalledTimes(2);
+  });
+
+  it("while the request is in flight, Close is disabled and Escape is ignored; afterwards it closes", async () => {
+    const answer = deferred<unknown>();
+    details.createRelationship.mockReturnValueOnce(answer.promise);
+    const { registry } = setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await waitFor(() => expect(footerClose().hasAttribute("disabled")).toBe(true));
+    expect(registry.hasAnythingUnsaved()).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(dialog()).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const meeting = probe.data!.notes[0];
+    await act(async () => answer.resolve({ ok: true, data: relationship({ source_id: noor.id, target_id: teo.id, type_id: typeId("recommended"), source_note_id: meeting.id }) }));
+    await inDialog().findByText("Recorded 1 recommendation: Teo Brandt.");
+    expect(footerClose().hasAttribute("disabled")).toBe(false);
+    expect(registry.hasAnythingUnsaved()).toBe(false);
+    await user.keyboard("{Escape}");
+    await closed();
+  });
+
+  it("an open recommendation form with a chosen person still asks before discarding", async () => {
+    setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.keyboard("{Escape}");
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: /Keep/ }));
+    expect(dialog()).toBeTruthy();
+    expect(details.createRelationship).not.toHaveBeenCalled();
+  });
+
+  it("an unresolved uncertain outcome still asks before closing", async () => {
+    details.createRelationship.mockRejectedValueOnce(new Error("offline"));
+    const { registry } = setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Not certain whether the recommendation was recorded.");
+    expect(footerClose().hasAttribute("disabled")).toBe(false);
+    expect(registry.hasAnythingUnsaved()).toBe(true);
+    await user.click(footerClose());
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(dialog()).toBeTruthy();
+    expect(details.createRelationship).toHaveBeenCalledTimes(1);
+  });
+
+  it("reopening and cancelling the form after a success leaves the workflow closable; nothing is sent again", async () => {
+    recordOk();
+    setup(scenario().data);
+    await openWorkflow();
+    await recordTeo();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await user.click(footerClose());
+    await closed();
+    expect(details.createRelationship).toHaveBeenCalledTimes(1);
+  });
+
+  it("a matching record found while 'Record again anyway' is in flight does not close the form before its answer", async () => {
+    details.createRelationship.mockRejectedValueOnce(new Error("offline"));
+    const retry = deferred<unknown>();
+    details.createRelationship.mockReturnValueOnce(retry.promise);
+    const { refresh, registry } = setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Not certain whether the recommendation was recorded.");
+    await user.click(inDialog().getByRole("button", { name: "Record again anyway" }));
+    await waitFor(() => expect(footerClose().hasAttribute("disabled")).toBe(true));
+    // A refresh during the retry shows a matching record (e.g. from the first attempt).
+    const meeting = probe.data!.notes[0];
+    const first = relationship({ source_id: noor.id, target_id: teo.id, type_id: typeId("recommended"), source_note_id: meeting.id });
+    refresh(workspace({ people: [noor, teo, ada], companies: [quill], notes: [meeting], relationships: [first] }));
+    // The retry is still unresolved: the form stays, the workflow stays guarded.
+    expect(inDialog().getByRole("button", { name: "Record again anyway" }).hasAttribute("disabled")).toBe(true);
+    expect(footerClose().hasAttribute("disabled")).toBe(true);
+    expect(inDialog().queryByText(/Found \d matching recommendation/)).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(dialog()).toBeTruthy();
+    // The retry's own answer decides: it recorded a (second, explicitly accepted) relationship.
+    const second = relationship({ source_id: noor.id, target_id: teo.id, type_id: typeId("recommended"), source_note_id: meeting.id });
+    await act(async () => retry.resolve({ ok: true, data: second }));
+    await inDialog().findByText("Recorded 1 recommendation: Teo Brandt.");
+    expect(inDialog().queryByRole("button", { name: "Record again anyway" })).toBeNull(); // form closed after the answer
+    expect(registry.hasAnythingUnsaved()).toBe(false);
+    expect(details.createRelationship).toHaveBeenCalledTimes(2);
+    await user.click(footerClose());
+    await closed();
+  });
+
+  it("if the in-flight retry is uncertain again, the record found meanwhile is reported as found afterwards", async () => {
+    details.createRelationship.mockRejectedValueOnce(new Error("offline"));
+    const retry = deferred<unknown>();
+    details.createRelationship.mockReturnValueOnce(retry.promise);
+    const { refresh } = setup(scenario().data);
+    await openWorkflow();
+    await user.click(inDialog().getByRole("button", { name: "Record a recommended person" }));
+    await user.click(inDialog().getByRole("combobox", { name: "Recommended person" }));
+    await user.click(await screen.findByRole("option", { name: /Teo Brandt/ }));
+    await user.click(inDialog().getByRole("button", { name: "Record recommendation" }));
+    await inDialog().findByText("Not certain whether the recommendation was recorded.");
+    await user.click(inDialog().getByRole("button", { name: "Record again anyway" }));
+    const meeting = probe.data!.notes[0];
+    const first = relationship({ source_id: noor.id, target_id: teo.id, type_id: typeId("recommended"), source_note_id: meeting.id });
+    refresh(workspace({ people: [noor, teo, ada], companies: [quill], notes: [meeting], relationships: [first] }));
+    expect(inDialog().getByRole("button", { name: "Record again anyway" }).hasAttribute("disabled")).toBe(true);
+    await act(async () => retry.resolve(fail("unavailable", "No response")));
+    expect(await inDialog().findByText(/Found 1 matching recommendation \(Teo Brandt\)/)).toBeTruthy();
+    expect(footerClose().hasAttribute("disabled")).toBe(false);
+    await user.click(footerClose());
+    await closed();
+    expect(details.createRelationship).toHaveBeenCalledTimes(2);
+  });
+});
+
 // --- Independent actions, refreshes, deletions ------------------------------------------------
 
 // --- Manually added follow-ups ---------------------------------------------------------------

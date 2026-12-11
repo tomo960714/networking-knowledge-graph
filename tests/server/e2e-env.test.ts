@@ -1,5 +1,6 @@
 /** The browser-test configuration guard: only a separate test project and a test account. */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isPublishableKey } from "@/lib/env";
 import { e2eDistDir, OFFLINE_SMOKE, offlineSmokeEnv, unquotedHashKeys, validateE2EEnv } from "../../e2e/support/env";
 
 const ok = {
@@ -32,6 +33,30 @@ describe("browser-test configuration guard", () => {
     expect(() => validateE2EEnv({ ...ok, NEXT_PUBLIC_SUPABASE_URL: "http://test-ref.supabase.co" }, undefined)).toThrow("https");
     expect(() => validateE2EEnv({ ...ok, NEXT_PUBLIC_SUPABASE_URL: "not a url" }, undefined)).toThrow("not a valid URL");
     expect(() => validateE2EEnv(ok, undefined, "80")).toThrow("E2E_PORT");
+  });
+
+  it("refuses a key that is not a modern publishable key, without echoing it (SEC-01)", () => {
+    const legacyJwt = [{ alg: "HS256", typ: "JWT" }, { role: "service_role" }]
+      .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url")).concat("synthetic-signature").join(".");
+    const messages = new Set<string>();
+    for (const key of ["sb_secret_synthetic_placeholder", legacyJwt, "sb_publishable_", "not-a-key"]) {
+      let message = "";
+      try {
+        validateE2EEnv({ ...ok, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key }, undefined);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message, key).toMatch(/NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a publishable key/);
+      messages.add(message);
+    }
+    expect(messages.size).toBe(1); // the same message for every value: none is echoed
+    expect([...messages][0].includes(legacyJwt)).toBe(false);
+  });
+
+  it("the offline smoke key is synthetic and accepted by the application's validation (SEC-01)", () => {
+    expect(OFFLINE_SMOKE.supabaseKey).toMatch(/synthetic/);
+    expect(isPublishableKey(OFFLINE_SMOKE.supabaseKey)).toBe(true);
+    expect(OFFLINE_SMOKE.supabaseUrl).toMatch(/\.invalid$/);
   });
 
   it("refuses a placeholder .invalid project for the real test runs", () => {
