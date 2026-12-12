@@ -52,7 +52,7 @@ export function SignOutButton() {
 
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" className="w-full justify-start gap-2" disabled={busy} onClick={() => void start()}>
+      <Button type="button" variant="ghost" size="sm" className="justify-start gap-2 lg:w-full" disabled={busy} onClick={() => void start()}>
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <LogOut className="size-4" aria-hidden />}
         <span className="hidden sm:inline">{busy ? "Saving…" : "Sign out"}</span>
         <span className="sr-only sm:hidden">Sign out</span>

@@ -66,6 +66,10 @@ account is a private workspace; the application is not a shared or team CRM.
   keyboard access.
 - **Autosave** with ordered, retryable saves; edits are protected on
   sign-out, tab close, offline periods and expired sessions.
+- **Account:** signed-in users change their own password (current password
+  verified by Supabase Auth; other sessions signed out). There is no
+  sign-up and no email-based recovery; accounts and password resets are
+  handled by the project owner.
 
 Planned features and current limitations are listed in the
 [roadmap](docs/ROADMAP.md).
@@ -206,6 +210,15 @@ Next.js telemetry is disabled in the npm scripts.
   session. No service-role key is used by the application.
 - Sessions are validated server-side (`getClaims()`) in every page and every
   Server Action.
+- Signed-in users can change their own password (**Account**); Supabase Auth
+  verifies the current password ("Require current password when updating"
+  must be enabled on the project). Other sessions are signed out afterwards;
+  already-issued access tokens stay valid until they expire (1 hour).
+- Every response carries a limited set of security headers (framing,
+  `<base>`, plugins, form targets, MIME sniffing, referrer, permissions).
+  The Content-Security-Policy does not restrict scripts, so it is not
+  comprehensive cross-site-scripting protection. See
+  [DEPLOYMENT.md](docs/DEPLOYMENT.md#5-security-headers).
 
 Isolation is tested locally against the real migrations with simulated
 Supabase roles, and through the hosted Data API with two real accounts (see
@@ -217,8 +230,12 @@ are excluded from version control; only the `.example` templates are tracked.
 ## Current status
 
 Under active development; run locally only. **Not deployed, and not
-production-ready.** An invite-only alpha for a few trusted testers is the
-next step; its deployment has not been configured yet.
+production-ready.** An invite-only alpha for a few trusted testers is being
+prepared: the application side (password change, security headers, Node 24
+and Frankfurt region configuration) is in place and has passed manual
+checks on the test project, including a direct Auth API check that the
+current password is enforced. No hosting project or alpha database exists
+yet and no deployed check has run. See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 **Implemented:** all features listed above (Milestones 1–6, including
 follow-ups, the after-meeting workflow, the dashboard and meeting
@@ -226,7 +243,7 @@ preparation).
 
 **Automated verification:**
 
-- `npm run check` (lint, typecheck, 1,244 unit, component, server and
+- `npm run check` (lint, typecheck, 1,296 unit, component, server and
   database tests) passes. Component tests run in a simulated browser
   (jsdom); database tests run the real migrations in PGlite with simulated
   Supabase roles.
@@ -265,6 +282,7 @@ Security and tested, but no deployment exists yet.
 - [Data model](docs/DATA_MODEL.md)
 - [Browser testing](docs/E2E_TESTING.md)
 - [Hosted Auth/RLS verification](docs/HOSTED_RLS_TESTING.md)
+- [Deployment (invite-only alpha)](docs/DEPLOYMENT.md)
 - [Roadmap](docs/ROADMAP.md)
 
 ## License

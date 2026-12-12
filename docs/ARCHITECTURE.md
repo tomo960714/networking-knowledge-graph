@@ -52,6 +52,28 @@ Client state: WorkspaceProvider (reducer) + autosave registry ┘
   `auth.uid()` and is never accepted from the browser (validators reject it);
   RLS limits every row to its owner. The proxy and page checks are for user
   experience; RLS is the security boundary.
+- **Password change** (`/account`, `src/app/actions/account.ts`): the
+  account is the verified session's user (no email or id from the form).
+  The policy (`src/lib/auth/password.ts`: ≥ 12 characters, upper-case,
+  lower-case and digits, ≤ 72 UTF-8 bytes, different from the current one,
+  matching confirmation; never trimmed) is checked on the server before the
+  request. `updateUser({ password, current_password })` is sent once;
+  Supabase Auth verifies the current password ("Require current password
+  when updating" must be enabled). Auth errors are classified by status and
+  code, never by message: definitive refusals (not changed), signed out,
+  and uncertain (network, 5xx, unreadable answer — may have changed; the
+  user is guided, nothing is retried). After a confirmed change,
+  `signOut({ scope: "others" })`; its failure is reported as "changed, other
+  sessions not confirmed signed out". The form keeps passwords only in
+  uncontrolled inputs (never in state, storage, URL or the unsaved-changes
+  registry). Already-issued access tokens are not revoked.
+- **Security headers:** `next.config.ts` adds a limited set to every path
+  (`src/lib/security/headers.ts`): a CSP restricted to `frame-ancestors`,
+  `base-uri`, `object-src` and `form-action`, `X-Frame-Options: DENY`,
+  `nosniff`, `Referrer-Policy: no-referrer` and a restrictive
+  `Permissions-Policy`. Scripts and styles are not restricted (Next.js
+  inline scripts, React Flow inline styles); a nonce-based CSP and HSTS are
+  deferred.
 - **Configuration:** `src/lib/env.ts` validates the public Supabase URL and
   key. Only a modern publishable key (`sb_publishable_…`) is accepted;
   secret keys, legacy JWT keys (anon or service_role) and malformed values

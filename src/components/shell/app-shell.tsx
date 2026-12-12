@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CloudOff, LayoutDashboard, ListTree, Loader2, Network, Users } from "lucide-react";
+import { Building2, CloudOff, LayoutDashboard, ListTree, Loader2, Network, UserRound, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { SignInAgainLink } from "@/components/auth/sign-in-again-link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { AutosaveProvider, useAutosaveRegistry, useRegistrySummary } from "@/components/autosave/autosave-provider";
+import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -64,11 +65,29 @@ function Sidebar({ email }: { email: string | null }) {
         })}
       </ul>
       <GlobalSaveState />
-      <div className="lg:mt-2 lg:border-t lg:pt-3">
+      <div className="flex shrink-0 items-center gap-0.5 lg:mt-2 lg:grid lg:border-t lg:pt-3">
         {email && <p className="hidden truncate px-2 pb-2 text-xs text-muted-foreground lg:block" title={email}>{email}</p>}
+        <AccountLink active={pathname === "/account"} />
         <SignOutButton />
       </div>
     </nav>
+  );
+}
+
+/** The signed-in user's account page (password change). Icon only on the narrowest screens, like Sign out. */
+function AccountLink({ active }: { active: boolean }) {
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      size="sm"
+      className={cn("justify-start gap-2 lg:w-full", active && "bg-sidebar-accent font-medium")}
+    >
+      <Link href="/account" aria-current={active ? "page" : undefined}>
+        <UserRound className="size-4" aria-hidden />
+        <span className="sr-only sm:not-sr-only">Account</span>
+      </Link>
+    </Button>
   );
 }
 

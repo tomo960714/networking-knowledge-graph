@@ -495,7 +495,8 @@ describe("navigation and page", () => {
     const { AppShell } = await import("@/components/shell/app-shell");
     render(<AppShell email={null}><p>content</p></AppShell>);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const links = within(nav).getAllByRole("link");
+    // The section links (the Account link sits with Sign out, outside this list).
+    const links = within(within(nav).getByRole("list")).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual(["Dashboard", "Network", "Tasks", "Companies", "People"]);
     expect(links[0].getAttribute("href")).toBe("/dashboard");
     expect(links[0].getAttribute("aria-current")).toBe("page");

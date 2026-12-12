@@ -438,7 +438,7 @@ describe("entry points", () => {
     nav.pathname = `/people/${noor.id}/prepare`;
     const { AppShell } = await import("@/components/shell/app-shell");
     render(<AppShell email={null}><p>content</p></AppShell>);
-    const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+    const links = within(within(screen.getByRole("navigation", { name: "Main" })).getByRole("list")).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual(["Dashboard", "Network", "Tasks", "Companies", "People"]);
     expect(links.find((l) => l.textContent === "People")!.getAttribute("aria-current")).toBe("page");
   });

@@ -109,9 +109,10 @@ check above and never uses `.env.local`.
 verified gone; the project-targeting guard was also seen to refuse a run
 whose `CONFIRM_TEST_PROJECT` did not match, before any request was sent.
 Latest run: **30/30** (27.8 s), including the six batch-read checks of
-section 5 used by the after-meeting workflow's reconciliation. Removal of
-the temporary accounts and their password variables after that run has not
-been recorded yet.
+section 5 used by the after-meeting workflow's reconciliation. After that
+run, the verification fixtures were removed, both temporary accounts were
+deleted and their password variables were removed from the local
+environment file (confirmed by the project owner, December 2026).
 
 ### Safety guards (checked before the first write)
 

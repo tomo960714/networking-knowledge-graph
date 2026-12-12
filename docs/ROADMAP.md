@@ -10,6 +10,12 @@ not deployed and not production-ready.
 
 - **Authentication:** email/password sign-in, sign-out, protected routes,
   session refresh, recovery from expired sessions without losing edits.
+- **Password change** (Account page): the signed-in user's own password
+  only; Supabase Auth verifies the current password; other sessions are
+  signed out afterwards; confirmed, partially confirmed (sign-out of other
+  sessions not confirmed) and uncertain outcomes are reported separately.
+- **Deployment preparation:** limited security headers on every response,
+  Node 24 pinned, Frankfurt function region configured (not deployed).
 - **Entries:** tasks (capabilities, with a subtask hierarchy), companies and
   people, with search, duplicate warnings, and safe deletion (including the
   choice to keep or delete subtasks).
@@ -87,12 +93,17 @@ not deployed and not production-ready.
   automated checks, hosted verification of the follow-up data layer, a
   consolidated manual acceptance in a browser, and corrections for the
   issues it found (see [Verification status](#verification-status)).
-- **Invite-only alpha deployment (next, not yet configured):** a separate
-  database project, hosting configuration, production build verification,
-  account provisioning without public sign-up, a decision on password
-  management, security headers, isolation and account-deletion checks in
-  the deployed environment, backup and privacy expectations, tester
-  onboarding and a final smoke test of the deployed application.
+- **Invite-only alpha deployment (application side prepared, not
+  deployed):** password change, security headers, Node 24 and region
+  configuration are implemented ([DEPLOYMENT.md](DEPLOYMENT.md)); manual
+  password QA (15/15), the direct Auth API check of current-password
+  enforcement and a local check of the security headers passed on the test
+  project. Pending: the alpha database project (owner checklist in
+  [DEPLOYMENT.md §11](DEPLOYMENT.md#11-alpha-supabase-setup-checklist-owner-operated));
+  hosting setup and the first cloud (production) build; the
+  current-password check on the alpha project; deployed checks of headers, authentication,
+  two-account isolation and account deletion; a backup export and restore
+  rehearsal; the tester notice and onboarding.
 
 ## Planned
 
@@ -159,8 +170,16 @@ automatic status changes.
   recommendation form disappears and the workflow can be closed before the
   request has answered; its result still reaches the loaded data, and
   nothing is sent twice. Accepted for the alpha.
-- There is no in-app password change or password recovery; accounts are
-  created by the project owner.
+- No password recovery by email and no self-registration: accounts are
+  created, and forgotten passwords reset, by the project owner. Changing
+  the temporary password after the first sign-in is encouraged, not
+  enforced.
+- After a password change, other devices are signed out, but an access
+  token they already hold stays valid until it expires (up to 1 hour).
+- The Content-Security-Policy is limited (framing, `<base>`, plugins, form
+  targets); it does not restrict scripts and is not comprehensive
+  cross-site-scripting protection. HSTS is left to the hosting platform
+  until its deployed headers are checked.
 - A database outage during autosave shows "Save failed" with Retry (not
   retried automatically).
 - Sessions depend on an accurate system clock.
@@ -168,7 +187,7 @@ automatic status changes.
 
 ## Verification status
 
-**Automated (current):** `npm run check` — lint, typecheck and 1,244 unit,
+**Automated (current):** `npm run check` — lint, typecheck and 1,296 unit,
 component (simulated browser, jsdom), server and database (PGlite) tests —
 passes. Hosted verification through the real Data API with two temporary
 accounts passed for the initial schema and for follow-ups (30/30, including
@@ -216,5 +235,15 @@ tests. The offline smoke tests passed under the current configuration on
   is enforced by Row Level Security and tested (locally with simulated
   roles, and with two real accounts through the hosted API). The
   application has been used by a single user, has only been run locally,
-  and has not been operated or load-tested as a multi-user service. No
-  deployment configuration exists yet.
+  and has not been operated or load-tested as a multi-user service. The
+  deployment configuration is prepared but has not been used; no hosted
+  alpha environment exists yet.
+- **Password change against a real Auth server:** covered by automated
+  tests with a mocked Auth client and by a manual check on the test project
+  (15/15 passed, December 2026, including other-session revocation and
+  narrow-screen use). A direct Auth API check on the test project confirmed
+  that Supabase refuses updates without, or with a wrong, current password,
+  after the project's "Require current password" setting, found disabled,
+  was enabled. The same check is still to be repeated on the alpha project.
+- **Backups:** no export or restore rehearsal has been performed; data
+  recoverability is not claimed.
